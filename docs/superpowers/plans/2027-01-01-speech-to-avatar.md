@@ -19,7 +19,7 @@
 - The app states on screen that speech audio goes to an outside service (see Task 12 copy).
 - No paid services.
 - All caches and data go on D:. The C: drive has 10 GB free.
-- A clip of kind `own-recording` is only saved when the signer's consent is recorded. A clip of kind `dataset` never leaves the team's own machines: it is not committed and not deployed.
+- A clip of kind `own-recording` is only saved when the signer's consent is recorded. A clip of kind `dataset` must come from a source whose licence allows sharing changed versions (ASL Signbank, PopSign; not ASL Citizen or WLASL) and carries the dataset's name, licence and a link to the video. (Changed 2027-01-01, see the spec.)
 - The app is never described as understandable to deaf people or as a replacement for interpreters (see Task 12 copy).
 - Sign language: American Sign Language. Spoken languages: English and French.
 - Coordinates everywhere ("avatar space"): metres, origin midway between the hips, +X toward the signer's left, +Y up, +Z toward the camera.

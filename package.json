@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "fetch-models": "node scripts/fetch-models.mjs",
     "missing-signs": "node scripts/missing-signs.ts",
+    "credits": "node scripts/credits.ts",
     "build-sign-index": "node scripts/build-sign-index.mjs"
   },
   "devDependencies": {

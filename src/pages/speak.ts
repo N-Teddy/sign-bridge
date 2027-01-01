@@ -33,7 +33,8 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     network: 'Listening needs an internet connection. Type your words instead.',
     other: 'Listening stopped. Try again.',
     privacy: 'Your speech is sent to Google to be turned into text.',
-    notice: 'Demo. Signs were recorded by a hearing learner and have not been checked by deaf signers. This does not replace an interpreter.',
+    notice: 'Demo. A computer traced the signs from videos of signers, and no deaf person has checked the result. This does not replace an interpreter.',
+    sources: 'Where the signs come from',
   },
   fr: {
     'mic-on': 'Commencer à écouter',
@@ -46,7 +47,8 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     network: "L'écoute a besoin d'une connexion internet. Écrivez vos mots.",
     other: "L'écoute s'est arrêtée. Réessayez.",
     privacy: 'Votre voix est envoyée à Google pour être transformée en texte.',
-    notice: "Démo. Les signes ont été enregistrés par un apprenant entendant et n'ont pas été vérifiés par des personnes sourdes. Ceci ne remplace pas un interprète.",
+    notice: "Démo. Un ordinateur a tracé les signes à partir de vidéos, et aucune personne sourde n'a vérifié le résultat. Ceci ne remplace pas un interprète.",
+    sources: "D'où viennent les signes",
   },
 };
 

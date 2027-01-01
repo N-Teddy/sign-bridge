@@ -31,6 +31,7 @@
       .langs [aria-pressed='true'] { background: #d9eaec; font-weight: 700; }
       button:focus-visible, input:focus-visible { outline: 3px solid #f2a900; outline-offset: 2px; }
       small { display: block; padding: 2px 16px; font-size: 13px; line-height: 1.35; color: #43565b; }
+      small a { color: #0f5c63; }
       small:last-of-type { padding-bottom: 10px; }
     </style>
   </head>
@@ -57,7 +58,7 @@
       <button id="clear" type="button" data-text="clear">Clear</button>
     </div>
     <small data-text="privacy"></small>
-    <small data-text="notice"></small>
+    <small><span data-text="notice"></span> <a href="/credits.html" data-text="sources"></a></small>
     <script type="module">
       import { mountSpeak } from '/src/pages/speak.ts';
       mountSpeak().catch(error => {

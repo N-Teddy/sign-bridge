@@ -2,11 +2,26 @@ import { FilesetResolver, HandLandmarker, PoseLandmarker } from '@mediapipe/task
 import type { Frame } from '../clip/types';
 import { buildFrame } from './convert';
 
+const MIDDLE_SIZE = 720;
+
+function middleSquare(video: HTMLVideoElement): () => HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = MIDDLE_SIZE;
+  const g = canvas.getContext('2d')!;
+  const side = Math.min(video.videoWidth, video.videoHeight);
+  const [x, y] = [(video.videoWidth - side) / 2, (video.videoHeight - side) / 2];
+  return () => {
+    g.drawImage(video, x, y, side, side, 0, 0, MIDDLE_SIZE, MIDDLE_SIZE);
+    return canvas;
+  };
+}
+
 /** Slow enough that the video does not reach the next frame in the moment it takes to pause. */
 const PLAYBACK_RATE = 0.25;
 
 export interface Tracker {
-  track(video: HTMLVideoElement, onProgress?: (fraction: number) => void): Promise<Frame[]>;
+  /** With `middle`, only the middle square of a wide video is looked at, so the hands are larger and found more often. */
+  track(video: HTMLVideoElement, onProgress?: (fraction: number) => void, middle?: boolean): Promise<Frame[]>;
   close(): void;
 }
 
@@ -33,7 +48,8 @@ export async function createTracker(): Promise<Tracker> {
   let clockBase = 0;
 
   return {
-    track: (video, onProgress) => new Promise((resolve, reject) => {
+    track: (video, onProgress, middle) => new Promise((resolve, reject) => {
+      const picture = middle ? middleSquare(video) : () => video;
       const frames: Frame[] = [];
       let latest = -1;
       let pending = 0;
@@ -54,8 +70,9 @@ export async function createTracker(): Promise<Tracker> {
         try {
           if (t > latest) {
             latest = t;
-            const p = pose.detectForVideo(video, clockBase + t);
-            const h = hands.detectForVideo(video, clockBase + t);
+            const image = picture();
+            const p = pose.detectForVideo(image, clockBase + t);
+            const h = hands.detectForVideo(image, clockBase + t);
             const frame = buildFrame(t, p.worldLandmarks[0], p.landmarks[0],
               h.worldLandmarks.map((world, i) => ({ world, image: h.landmarks[i] })));
             if (frame) frames.push(frame);

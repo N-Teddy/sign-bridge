@@ -19,8 +19,12 @@ export interface Frame {
 export interface ClipSource {
   kind: 'own-recording' | 'dataset';
   signer: string;
+  /** Our own record of the signer's consent. Datasets have their own, which we do not hold. */
   consent: boolean;
+  /** For a dataset: its name, the page of this video, and the licence that lets us use it. */
   dataset?: string;
+  link?: string;
+  licence?: string;
 }
 
 export interface Clip {
@@ -65,6 +69,10 @@ export function validateClip(value: unknown): Clip {
   check(s.kind === 'own-recording' || s.kind === 'dataset', 'source.kind is unknown');
   check(typeof s.signer === 'string' && s.signer.trim() !== '', 'source.signer is missing');
   if (s.kind === 'own-recording') check(s.consent === true, 'the signer\'s consent is not recorded');
-  else check(typeof s.dataset === 'string' && s.dataset !== '', 'source.dataset must name the dataset');
+  else {
+    check(s.dataset, 'source.dataset must name the dataset');
+    check(s.link?.startsWith('https://'), 'source.link must point to the original video');
+    check(s.licence, 'source.licence must name the licence');
+  }
   return c;
 }

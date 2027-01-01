@@ -15,6 +15,8 @@ test.each([
   ['increasing', (c: any) => { c.frames[1].t = 0; }],
   ['consent', (c: any) => { c.source.consent = false; }],
   ['dataset', (c: any) => { c.source = { kind: 'dataset', signer: 'x', consent: true }; }],
+  ['link', (c: any) => { c.source = { kind: 'dataset', signer: 'x', consent: false, dataset: 'D', licence: 'L' }; }],
+  ['licence', (c: any) => { c.source = { kind: 'dataset', signer: 'x', consent: false, dataset: 'D', link: 'https://x.org/1' }; }],
 ])('rejects bad %s', (word, breakIt) => {
   const c = ok();
   breakIt(c);
