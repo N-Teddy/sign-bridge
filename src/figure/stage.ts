@@ -1,0 +1,56 @@
+import { AmbientLight, DirectionalLight, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import type { Figure } from './types';
+
+export interface Stage {
+  add(f: Figure): void;
+  remove(f: Figure): void;
+  onTick(cb: (dtMs: number) => void): void;
+  dispose(): void;
+}
+
+/** After the tab was hidden, carry on from where the signing was instead of jumping ahead. */
+const MAX_STEP_MS = 100;
+
+export function createStage(canvas: HTMLCanvasElement): Stage {
+  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(40, 1, 0.05, 20);
+  camera.position.set(0, 0.3, 1.5);
+  camera.lookAt(0, 0.3, 0);
+  const sun = new DirectionalLight(0xffffff, 2);
+  sun.position.set(0.5, 1.5, 2);
+  scene.add(sun, new AmbientLight(0xffffff, 1.2));
+
+  const resize = () => {
+    const { clientWidth: w, clientHeight: h } = canvas;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  };
+  const observer = new ResizeObserver(resize);
+  observer.observe(canvas);
+  resize();
+
+  const ticks: ((dtMs: number) => void)[] = [];
+  let last = performance.now();
+  renderer.setAnimationLoop(() => {
+    const now = performance.now();
+    const dt = Math.min(now - last, MAX_STEP_MS);
+    last = now;
+    for (const cb of ticks) cb(dt);
+    renderer.render(scene, camera);
+  });
+
+  return {
+    add: f => { scene.add(f.object); },
+    remove: f => { scene.remove(f.object); },
+    onTick: cb => { ticks.push(cb); },
+    dispose() {
+      renderer.setAnimationLoop(null);
+      observer.disconnect();
+      renderer.dispose();
+    },
+  };
+}
