@@ -62,6 +62,8 @@ export async function createTracker(): Promise<Tracker> {
       };
       const onEnded = () => { finish(); onProgress?.(1); resolve(frames); };
       const fail = (error: unknown) => { finish(); reject(error); };
+      // A frame can arrive, and pause the video, before play() has finished. That is not a failure.
+      const play = () => video.play().catch(error => { if (error.name !== 'AbortError') fail(error); });
       const onFailed = () => fail(new Error('The video could not be played'));
       const onFrame: VideoFrameRequestCallback = (_now, { mediaTime }) => {
         const t = mediaTime * 1000;
@@ -81,7 +83,7 @@ export async function createTracker(): Promise<Tracker> {
           // play() on a video that has ended would start it again from the beginning.
           if (video.ended || t < latest) return onEnded();
           pending = video.requestVideoFrameCallback(onFrame);
-          video.play().catch(fail);
+          play();
         } catch (error) {
           fail(error);
         }
@@ -93,7 +95,7 @@ export async function createTracker(): Promise<Tracker> {
       video.currentTime = 0;
       video.playbackRate = PLAYBACK_RATE;
       pending = video.requestVideoFrameCallback(onFrame);
-      video.play().catch(fail);
+      play();
     }),
     close() { pose.close(); hands.close(); },
   };

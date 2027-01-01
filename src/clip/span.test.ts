@@ -29,7 +29,9 @@ test('signSpan starts when the hand is first tracked', () => {
 
 test('signSpan finds nothing when no hand is raised', () => expect(signSpan(raise([0.04, 0.05, 0.04]))).toBeNull());
 
-test('signsWithLeft tells which hand does the work', () => {
+test('signsWithLeft is true only when the right hand stays down', () => {
+  // In a two-handed sign the left hand may move further, for a right-handed signer too.
+  expect(signsWithLeft(raise([0.04, 0.3, 0.3, 0.04], [0.04, 0.4, 0.2, 0.4]))).toBe(false);
   expect(signsWithLeft(raise([0.04, 0.04, 0.04], [0.04, 0.4, 0.3]))).toBe(true);
   expect(signsWithLeft(raise([0.04, 0.4, 0.3]))).toBe(false);
 });
@@ -45,4 +47,17 @@ test('mirrorFrames swaps the sides', () => {
   expect(m.left).toBeNull();
   expect(m.right![3]).toEqual([-0.03, 1, 2]);
   expect(mirrorFrames([m])).toEqual([f]);
+});
+
+test('signSpan leaves out the quick way up and down, but keeps a slower movement of the sign itself', () => {
+  // 33 ms frames: up at 0.9 m/s, a slow lift of 0.3 m/s that belongs to the sign, down at 0.9 m/s
+  const heights = [0.04, 0.04, 0.16, 0.19, 0.22, 0.25, 0.28, 0.29, 0.3, 0.31, 0.31, 0.28, 0.25, 0.22, 0.19, 0.04];
+  const frames = raise(heights).map((f, i) => ({ ...f, t: i * 33 }));
+  expect(signSpan(frames)).toEqual({ startMs: 6 * 33, endMs: 10 * 33 });
+});
+
+test('signSpan removes only a short piece, so a sign made of one big quick lift survives', () => {
+  const heights = [0.04, ...Array.from({ length: 20 }, (_, i) => 0.24 + i * 0.05), 0.04];
+  const { startMs, endMs } = signSpan(raise(heights).map((f, i) => ({ ...f, t: i * 33 })))!;
+  expect(endMs - startMs).toBeGreaterThan(250);
 });
