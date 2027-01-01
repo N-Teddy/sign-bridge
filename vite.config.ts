@@ -1,8 +1,10 @@
 import { defineConfig } from 'vitest/config';
-import { saveClipRoute } from './scripts/save-clip.ts';
+import { signsRoutes } from './scripts/save-clip.ts';
 
 export default defineConfig({
-  plugins: [saveClipRoute('public/signs')],
+  // Two separate pages: a wrong address is a 404, not the speak screen.
+  appType: 'mpa',
+  plugins: [signsRoutes('public/signs')],
   // Saving a clip must not reload the clip maker.
   server: { watch: { ignored: ['**/public/signs/**', '**/.superpowers/**'] } },
   build: {

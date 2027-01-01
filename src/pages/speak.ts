@@ -1,0 +1,183 @@
+import { FIGURE_KIND } from '../config';
+import { createStage } from '../figure/stage';
+import { createStickFigure } from '../figure/stick';
+import { loadVrmFigure } from '../figure/vrm';
+import { loadLibrary, type SignLibrary } from '../signs/library';
+import { ClipPlayer } from '../signs/player';
+import { textToSigns, type Lang } from '../signs/text-to-signs';
+import { createSpeechSource, type SpeechError, type SpeechSource } from '../speech/recogniser';
+
+export type StatusKey = SpeechError;
+
+export interface SpeakView {
+  tokens: string[];
+  active: number | null;
+  heard: string;
+  status: StatusKey | null;
+  lang: Lang;
+  listening: boolean;
+}
+
+export const STRINGS: Record<Lang, Record<string, string>> = {
+  en: {
+    'mic-on': 'Start listening',
+    'mic-off': 'Stop listening',
+    'sign-it': 'Sign it',
+    'type-here': 'Or type here',
+    clear: 'Clear',
+    unsupported: 'This browser cannot listen. Type your words instead.',
+    'permission-denied': 'The microphone is blocked. Allow it in the browser settings, or type your words.',
+    network: 'Listening needs an internet connection. Type your words instead.',
+    other: 'Listening stopped. Try again.',
+    privacy: 'Your speech is sent to Google to be turned into text.',
+    notice: 'Demo. Signs were recorded by a hearing learner and have not been checked by deaf signers. This does not replace an interpreter.',
+  },
+  fr: {
+    'mic-on': 'Commencer à écouter',
+    'mic-off': "Arrêter d'écouter",
+    'sign-it': 'Signer',
+    'type-here': 'Ou écrivez ici',
+    clear: 'Effacer',
+    unsupported: 'Ce navigateur ne peut pas écouter. Écrivez vos mots.',
+    'permission-denied': 'Le micro est bloqué. Autorisez-le dans les réglages du navigateur, ou écrivez vos mots.',
+    network: "L'écoute a besoin d'une connexion internet. Écrivez vos mots.",
+    other: "L'écoute s'est arrêtée. Réessayez.",
+    privacy: 'Votre voix est envoyée à Google pour être transformée en texte.',
+    notice: "Démo. Les signes ont été enregistrés par un apprenant entendant et n'ont pas été vérifiés par des personnes sourdes. Ceci ne remplace pas un interprète.",
+  },
+};
+
+export function createSpeakController(
+  { library, player, speech }: { library: SignLibrary; player: ClipPlayer; speech: SpeechSource },
+  onChange: (view: SpeakView) => void,
+) {
+  const view: SpeakView = { tokens: [], active: null, heard: '', status: null, lang: 'en', listening: false };
+  const update = (change: Partial<SpeakView>) => {
+    Object.assign(view, change);
+    onChange({ ...view });
+  };
+  /** Sentences are queued one after another, however long each takes to load. */
+  let loading: Promise<void> = Promise.resolve();
+  let sentencesLoading = 0;
+  let playing = false;
+  /** Goes up on clear, so sentences still loading at that moment are dropped. */
+  let round = 0;
+
+  player.onStart = index => {
+    while (index > 0 && !view.tokens[index]) index--;
+    update({ active: index });
+  };
+  player.onIdle = () => {
+    playing = false;
+    update({ active: null });
+  };
+
+  const submitText = (text: string): Promise<void> => {
+    const signs = textToSigns(text, view.lang, library.lexicon, library.has);
+    const startsCaption = !playing && sentencesLoading === 0;
+    const base = startsCaption ? 0 : view.tokens.length;
+    const words = signs.map(s => s.text);
+    update({ tokens: startsCaption ? words : [...view.tokens, ...words] });
+
+    const mine = round;
+    const clips = signs.flatMap((s, i) =>
+      (s.kind === 'sign' ? [s.id] : s.ids).map(id => ({ clip: library.getClip(id), tokenIndex: base + i })));
+    sentencesLoading++;
+    loading = loading.then(async () => {
+      for (const { clip: coming, tokenIndex } of clips) {
+        const clip = await coming;
+        if (!clip || mine !== round) continue;
+        playing = true;
+        player.enqueue({ clip, tokenIndex });
+      }
+      sentencesLoading--;
+    });
+    return loading;
+  };
+
+  speech.onInterim = heard => update({ heard });
+  speech.onFinal = text => {
+    update({ heard: '' });
+    void submitText(text);
+  };
+  speech.onError = status => update({ status, heard: '', listening: false });
+
+  return {
+    submitText,
+    toggleMic() {
+      if (view.listening) {
+        speech.stop();
+        update({ listening: false });
+      } else {
+        update({ status: null });
+        speech.start(view.lang);
+        update({ listening: speech.active });
+      }
+    },
+    setLang(lang: Lang) {
+      update({ lang });
+      speech.setLang(lang);
+    },
+    clear() {
+      round++;
+      playing = false;
+      player.clear();
+      update({ tokens: [], active: null, heard: '', status: null });
+    },
+  };
+}
+
+export async function mountSpeak(): Promise<void> {
+  const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const caption = el('caption');
+  const text = el<HTMLInputElement>('text');
+  const mic = el<HTMLButtonElement>('mic');
+
+  const loadFigure = async () => {
+    if (FIGURE_KIND === 'stick') return createStickFigure();
+    return loadVrmFigure('/avatar/avatar.vrm').catch(error => {
+      console.warn('The avatar did not load, showing the drawn figure instead', error);
+      return createStickFigure();
+    });
+  };
+  const [library, figure] = await Promise.all([loadLibrary(), loadFigure()]);
+  const stage = createStage(el<HTMLCanvasElement>('stage'));
+  stage.add(figure);
+  const player = new ClipPlayer(figure);
+  stage.onTick(dt => player.update(dt));
+
+  const render = (view: SpeakView) => {
+    const s = STRINGS[view.lang];
+    document.documentElement.lang = view.lang;
+    for (const node of document.querySelectorAll<HTMLElement>('[data-text]')) node.textContent = s[node.dataset.text!];
+    text.placeholder = s['type-here'];
+    text.setAttribute('aria-label', s['type-here']);
+    mic.textContent = s[view.listening ? 'mic-off' : 'mic-on'];
+    mic.classList.toggle('on', view.listening);
+    for (const lang of ['en', 'fr'] as const) el(lang).setAttribute('aria-pressed', String(view.lang === lang));
+    el('heard').textContent = view.heard;
+    el('status').textContent = view.status ? s[view.status] : '';
+    caption.replaceChildren(...view.tokens.flatMap((token, i) => {
+      if (!token) return [];
+      const word = document.createElement('span');
+      word.textContent = token;
+      word.classList.toggle('active', i === view.active);
+      return [word, ' '];
+    }));
+    caption.querySelector('.active')?.scrollIntoView({ block: 'nearest' });
+  };
+
+  const controller = createSpeakController({ library, player, speech: createSpeechSource() }, render);
+  controller.setLang(navigator.language.startsWith('fr') ? 'fr' : 'en');
+  mic.onclick = () => controller.toggleMic();
+  el('en').onclick = () => controller.setLang('en');
+  el('fr').onclick = () => controller.setLang('fr');
+  el('clear').onclick = () => controller.clear();
+  el<HTMLFormElement>('form').onsubmit = event => {
+    event.preventDefault();
+    if (!text.value.trim()) return;
+    void controller.submitText(text.value);
+    text.value = '';
+  };
+  document.body.classList.add('ready');
+}

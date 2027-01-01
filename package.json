@@ -5,11 +5,12 @@
   "type": "module",
   "packageManager": "pnpm@12.11.2",
   "scripts": {
-    "dev": "node scripts/build-sign-index.mjs && vite",
+    "dev": "vite",
     "build": "node scripts/build-sign-index.mjs && vite build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "fetch-models": "node scripts/fetch-models.mjs",
+    "missing-signs": "node scripts/missing-signs.ts",
     "build-sign-index": "node scripts/build-sign-index.mjs"
   },
   "devDependencies": {

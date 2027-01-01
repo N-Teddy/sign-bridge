@@ -1,0 +1,150 @@
+import lexicon from '../../public/signs/lexicon.json';
+import type { SignLibrary } from '../signs/library';
+import type { ClipPlayer, PlayItem } from '../signs/player';
+import type { Lexicon } from '../signs/text-to-signs';
+import type { SpeechError, SpeechSource } from '../speech/recogniser';
+import { mkClip, mkFrame } from '../test-helpers';
+import { createSpeakController, STRINGS, type SpeakView } from './speak';
+
+class FakePlayer {
+  items: PlayItem[] = [];
+  cleared = 0;
+  onStart: ((i: number) => void) | null = null;
+  onIdle: (() => void) | null = null;
+  enqueue(item: PlayItem) { this.items.push(item); }
+  clear() { this.cleared++; this.items = []; }
+}
+class FakeSpeech implements SpeechSource {
+  active = false;
+  lang = '';
+  onInterim: ((t: string) => void) | null = null;
+  onFinal: ((t: string) => void) | null = null;
+  onError: ((e: SpeechError) => void) | null = null;
+  start(lang: string) { this.active = true; this.lang = lang; }
+  stop() { this.active = false; }
+  setLang(lang: string) { this.lang = lang; }
+  emitError(e: SpeechError) { this.active = false; this.onError?.(e); }
+}
+
+let player: FakePlayer, speech: FakeSpeech, view: SpeakView, broken: Set<string>;
+let delays: Record<string, Promise<void>>;
+let ctl: ReturnType<typeof createSpeakController>;
+const flush = () => new Promise(resolve => setTimeout(resolve));
+const played = () => player.items.map(i => i.clip.id);
+
+beforeEach(() => {
+  player = new FakePlayer();
+  speech = new FakeSpeech();
+  broken = new Set();
+  delays = {};
+  const library: SignLibrary = {
+    lexicon: lexicon as Lexicon,
+    has: () => true,
+    getClip: async id => {
+      await delays[id];
+      return broken.has(id) ? null : mkClip([mkFrame(0, 0), mkFrame(33, 1)], id);
+    },
+  };
+  ctl = createSpeakController({ library, player: player as unknown as ClipPlayer, speech }, v => { view = v; });
+});
+
+test('typed text queues signs and fills the caption', async () => {
+  await ctl.submitText('hello Teddy');
+  expect(view.tokens).toEqual(['hello', 'teddy']);
+  expect(player.items.map(i => [i.clip.id, i.tokenIndex])).toEqual(
+    [['HELLO', 0], ['LETTER-T', 1], ['LETTER-E', 1], ['LETTER-D', 1], ['LETTER-D', 1], ['LETTER-Y', 1]]);
+});
+
+test('a broken clip is skipped and the rest still play', async () => {
+  broken.add('HELLO');
+  await ctl.submitText('hello friend');
+  expect(played()).toEqual(['FRIEND']);
+});
+
+test('final speech is signed in the chosen language', async () => {
+  ctl.setLang('fr');
+  ctl.toggleMic();
+  expect(speech.lang).toBe('fr');
+  speech.onInterim!('mer');
+  expect(view.heard).toBe('mer');
+  speech.onFinal!('merci');
+  await flush();
+  expect(view.heard).toBe('');
+  expect(played()).toEqual(['THANK-YOU']);
+  expect(view.listening).toBe(true);
+});
+
+test('a second sentence joins the caption while the first is still playing', async () => {
+  await ctl.submitText('yes');
+  await ctl.submitText('no');
+  expect(view.tokens).toEqual(['yes', 'no']);
+  expect(player.items.map(i => i.tokenIndex)).toEqual([0, 1]);
+  player.onIdle!();
+  await ctl.submitText('hello');
+  expect(view.tokens).toEqual(['hello']);
+});
+
+test('sentences keep their order when the first one loads slowly', async () => {
+  let arrive = () => {};
+  delays.YES = new Promise(resolve => { arrive = resolve; });
+  const first = ctl.submitText('yes');
+  const second = ctl.submitText('no');
+  await flush();
+  arrive();
+  await Promise.all([first, second]);
+  expect(played()).toEqual(['YES', 'NO']);
+});
+
+test('a sentence still loading when cleared is not signed', async () => {
+  let arrive = () => {};
+  delays.YES = new Promise(resolve => { arrive = resolve; });
+  const first = ctl.submitText('yes');
+  ctl.clear();
+  arrive();
+  await first;
+  expect(played()).toEqual([]);
+});
+
+test('a two-sign phrase highlights its one caption entry', async () => {
+  await ctl.submitText('my name is Teddy');
+  expect(view.tokens).toEqual(['my name is', '', 'teddy']);
+  player.onStart!(1);
+  expect(view.active).toBe(0);
+});
+
+test('a speech error shows a message and typing still works', async () => {
+  ctl.toggleMic();
+  speech.emitError('unsupported');
+  expect(view.status).toBe('unsupported');
+  expect(view.listening).toBe(false);
+  await ctl.submitText('yes');
+  expect(played()).toEqual(['YES']);
+});
+
+test('switching the microphone on again clears the old message', () => {
+  ctl.toggleMic();
+  speech.emitError('network');
+  ctl.toggleMic();
+  expect(view.status).toBeNull();
+  expect(view.listening).toBe(true);
+  ctl.toggleMic();
+  expect(view.listening).toBe(false);
+});
+
+test('the caption follows the player', async () => {
+  await ctl.submitText('yes no');
+  player.onStart!(1);
+  expect(view.active).toBe(1);
+  player.onIdle!();
+  expect(view.active).toBeNull();
+});
+
+test('clear empties the player and the caption', async () => {
+  await ctl.submitText('yes');
+  ctl.clear();
+  expect(player.cleared).toBe(1);
+  expect(view.tokens).toEqual([]);
+});
+
+test('every string exists in both languages', () =>
+  expect(Object.keys(STRINGS.fr).sort()).toEqual(Object.keys(STRINGS.en).sort()));

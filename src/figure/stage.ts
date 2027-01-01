@@ -12,13 +12,17 @@ export interface Stage {
 
 /** After the tab was hidden, carry on from where the signing was instead of jumping ahead. */
 const MAX_STEP_MS = 100;
+const FIELD_OF_VIEW = 40;
+const CAMERA_DISTANCE = 1.5;
+/** Metres that must fit across the picture, so a narrow phone screen does not cut off the hands. */
+const MIN_WIDTH = 0.9;
 
 export function createStage(canvas: HTMLCanvasElement): Stage {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   const scene = new Scene();
-  const camera = new PerspectiveCamera(40, 1, 0.05, 20);
-  camera.position.set(0, 0.3, 1.5);
+  const camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.05, 20);
+  camera.position.set(0, 0.3, CAMERA_DISTANCE);
   camera.lookAt(0, 0.3, 0);
   const sun = new DirectionalLight(0xffffff, 2);
   sun.position.set(0.5, 1.5, 2);
@@ -29,6 +33,8 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
     if (!w || !h) return;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
+    const needed = 2 * Math.atan(MIN_WIDTH / camera.aspect / 2 / CAMERA_DISTANCE) * 180 / Math.PI;
+    camera.fov = Math.max(FIELD_OF_VIEW, needed);
     camera.updateProjectionMatrix();
   };
   const observer = new ResizeObserver(resize);
