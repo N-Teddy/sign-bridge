@@ -3,6 +3,7 @@ import { Group, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { REST_FRAME } from '../clip/rest';
 import type { Vec3 } from '../clip/types';
+import { fitArms, type Body } from './fit';
 import { ARM_BONES, FINGER_BONES, REQUIRED_BONES, solvePose, type HandBasis, type RestSkeleton } from './retarget';
 import type { Figure } from './types';
 
@@ -37,6 +38,28 @@ function measureRest(vrm: VRM): RestSkeleton {
   return { dir, handBasis: { left: basis('left'), right: basis('right') } };
 }
 
+/** The avatar has no nose bone; the nose is this far below and in front of the middle of the eyes. */
+const EYES_TO_NOSE: Vec3 = [0, -0.035, 0.03];
+
+function measureBody(vrm: VRM): Body {
+  const at = (bone: string) =>
+    vrm.humanoid.getNormalizedBoneNode(bone as VRMHumanBoneName)?.getWorldPosition(new Vector3());
+  const hips = at('hips')!;
+  const from = (v: Vector3) => v.clone().sub(hips).toArray() as Vec3;
+  const length = (a: string, b: string) => at(a)!.distanceTo(at(b)!);
+  const eyes = [at('leftEye'), at('rightEye')];
+  const face = eyes[0] && eyes[1]
+    ? eyes[0].add(eyes[1]).multiplyScalar(0.5).add(new Vector3(...EYES_TO_NOSE))
+    : at('head')!.add(new Vector3(0, 0.05, 0.1));
+  return {
+    shoulder: { left: from(at('leftUpperArm')!), right: from(at('rightUpperArm')!) },
+    nose: from(face),
+    upper: length('leftUpperArm', 'leftLowerArm'),
+    lower: length('leftLowerArm', 'leftHand'),
+    hand: length('leftHand', 'leftMiddleProximal'),
+  };
+}
+
 export async function loadVrmFigure(url: string): Promise<Figure> {
   const loader = new GLTFLoader();
   loader.register(parser => new VRMLoaderPlugin(parser));
@@ -52,13 +75,14 @@ export async function loadVrmFigure(url: string): Promise<Figure> {
   vrm.scene.traverse(node => { node.frustumCulled = false; });
   object.updateMatrixWorld(true);
   const rest = measureRest(vrm);
+  const body = measureBody(vrm);
   const hips = vrm.humanoid.getNormalizedBoneNode('hips')!.getWorldPosition(new Vector3());
   vrm.scene.position.sub(hips);
 
   const figure: Figure = {
     object,
     applyFrame(frame) {
-      for (const [bone, q] of Object.entries(solvePose(frame, rest))) {
+      for (const [bone, q] of Object.entries(solvePose(fitArms(frame, body), rest))) {
         vrm.humanoid.getNormalizedBoneNode(bone as VRMHumanBoneName)!.quaternion.set(...q);
       }
       vrm.update(0);
