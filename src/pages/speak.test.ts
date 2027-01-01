@@ -69,6 +69,11 @@ test('a word with no sign stays in the caption, marked as unsigned', async () =>
   expect(view.unsigned).toEqual([]);
 });
 
+test('each sign brings its face', async () => {
+  await ctl.submitText('Hello. Where is the room?');
+  expect(player.items.map(i => [i.clip.id, i.face!.browsDown > 0.5])).toEqual([['HELLO', false], ['WHERE', true], ['ROOM', true]]);
+});
+
 test('a broken clip is skipped and the rest still play', async () => {
   broken.add('HELLO');
   await ctl.submitText('hello friend');

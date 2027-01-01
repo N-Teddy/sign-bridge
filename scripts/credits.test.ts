@@ -30,4 +30,4 @@ test('the saved credits page names every traced clip', () => {
     const { source } = JSON.parse(readFileSync(path.join('public/signs', `${id}.json`), 'utf8')) as Clip;
     if (source.kind === 'dataset') expect(html).toContain(`>${id}</a>`);
   }
-}, 30_000); // It reads every clip, which is slow on a USB drive.
+});

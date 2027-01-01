@@ -5,7 +5,8 @@ import { createSwapFigure } from '../figure/swap';
 import { loadVrmFigure } from '../figure/vrm';
 import { loadLibrary, type SignLibrary } from '../signs/library';
 import { ClipPlayer } from '../signs/player';
-import { textToSigns, type Lang } from '../signs/text-to-signs';
+import { sentencesToSigns } from '../signs/face';
+import type { Lang } from '../signs/text-to-signs';
 import { createSpeechSource, type SpeechError, type SpeechSource } from '../speech/recogniser';
 
 export type StatusKey = SpeechError;
@@ -78,7 +79,8 @@ export function createSpeakController(
   };
 
   const submitText = (text: string): Promise<void> => {
-    const signs = textToSigns(text, view.lang, library.lexicon, library.has);
+    const sentences = sentencesToSigns(text, view.lang, library.lexicon, library.has);
+    const signs = sentences.map(s => s.token);
     const startsCaption = !playing && sentencesLoading === 0;
     const base = startsCaption ? 0 : view.tokens.length;
     const words = signs.map(s => s.text);
@@ -90,14 +92,14 @@ export function createSpeakController(
 
     const mine = round;
     const clips = signs.flatMap((s, i) =>
-      (s.kind === 'sign' ? [s.id] : s.kind === 'spell' ? s.ids : []).map(id => ({ clip: library.getClip(id), tokenIndex: base + i })));
+      (s.kind === 'sign' ? [s.id] : s.kind === 'spell' ? s.ids : []).map(id => ({ clip: library.getClip(id), tokenIndex: base + i, face: sentences[i].face })));
     sentencesLoading++;
     loading = loading.then(async () => {
-      for (const { clip: coming, tokenIndex } of clips) {
+      for (const { clip: coming, ...item } of clips) {
         const clip = await coming;
         if (!clip || mine !== round) continue;
         playing = true;
-        player.enqueue({ clip, tokenIndex });
+        player.enqueue({ clip, ...item });
       }
       sentencesLoading--;
     });
@@ -152,7 +154,10 @@ export async function mountSpeak(): Promise<void> {
   const stage = createStage(el<HTMLCanvasElement>('stage'));
   stage.add(figure);
   const player = new ClipPlayer(figure);
-  stage.onTick(dt => player.update(dt));
+  stage.onTick(dt => {
+    player.update(dt);
+    figure.update!(dt);
+  });
 
   const render = (view: SpeakView) => {
     const s = STRINGS[view.lang];

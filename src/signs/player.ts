@@ -3,8 +3,9 @@ import { REST_FRAME } from '../clip/rest';
 import type { Clip, Frame } from '../clip/types';
 import { BLEND_MS, FAST_QUEUE, FAST_RATE, REST_AFTER_MS } from '../config';
 import type { Figure } from '../figure/types';
+import { NEUTRAL_FACE, type Face } from './face';
 
-export interface PlayItem { clip: Clip; tokenIndex: number }
+export interface PlayItem { clip: Clip; tokenIndex: number; face?: Face }
 
 type State =
   | { at: 'rest' }
@@ -31,7 +32,7 @@ export class ClipPlayer {
 
   clear(): void {
     this.queue = [];
-    if (this.state.at !== 'rest') this.go({ at: 'blend-rest', from: this.frame() });
+    if (this.state.at !== 'rest') this.goToRest(this.frame());
   }
 
   update(dtMs: number): void {
@@ -40,8 +41,9 @@ export class ClipPlayer {
     while (left > 0) {
       const waiting = this.state.at === 'rest' || this.state.at === 'hold' || this.state.at === 'blend-rest';
       if (waiting && this.queue.length) {
-        const { clip, tokenIndex } = this.queue[0];
+        const { clip, tokenIndex, face } = this.queue[0];
         this.go({ at: 'blend-in', from: this.frame(), clip });
+        this.figure.setFace?.(face ?? NEUTRAL_FACE);
         this.onStart?.(tokenIndex);
       }
       if (this.state.at === 'rest') break;
@@ -58,6 +60,11 @@ export class ClipPlayer {
     this.elapsed = 0;
   }
 
+  private goToRest(from: Frame): void {
+    this.go({ at: 'blend-rest', from });
+    this.figure.setFace?.(NEUTRAL_FACE);
+  }
+
   private length(): number {
     switch (this.state.at) {
       case 'clip': return clipDuration(this.state.clip);
@@ -72,7 +79,7 @@ export class ClipPlayer {
     else if (s.at === 'clip') {
       this.queue.shift();
       this.go({ at: 'hold', frame: s.clip.frames[s.clip.frames.length - 1] });
-    } else if (s.at === 'hold') this.go({ at: 'blend-rest', from: s.frame });
+    } else if (s.at === 'hold') this.goToRest(s.frame);
     else if (s.at === 'blend-rest') {
       this.go({ at: 'rest' });
       this.onIdle?.();

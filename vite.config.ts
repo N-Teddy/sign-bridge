@@ -10,5 +10,6 @@ export default defineConfig({
   build: {
     rollupOptions: { input: { speak: 'index.html', clipMaker: 'clip-maker.html' } },
   },
-  test: { globals: true, isolate: false, include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'] },
+  // The project can live on a slow USB drive, where reading many files takes a while.
+  test: { globals: true, testTimeout: 30_000, isolate: false, include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'] },
 });

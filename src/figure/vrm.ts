@@ -1,8 +1,9 @@
 import { type VRM, type VRMHumanBoneName, VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
-import { Group, Vector3 } from 'three';
+import { Euler, Group, type Mesh, type Object3D, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { REST_FRAME } from '../clip/rest';
 import type { Vec3 } from '../clip/types';
+import { createExpression } from './expression';
 import { fitArms, type Body } from './fit';
 import { ARM_BONES, FINGER_BONES, REQUIRED_BONES, solvePose, type HandBasis, type RestSkeleton } from './retarget';
 import type { Figure } from './types';
@@ -60,6 +61,21 @@ function measureBody(vrm: VRM): Body {
   };
 }
 
+/** Parts of the face that are not in the VRM presets, by the names VRoid Studio gives them. Others stay still. */
+function findMorphs(scene: Object3D): (name: string, value: number) => void {
+  const found = new Map<string, { mesh: Mesh; index: number }[]>();
+  scene.traverse(node => {
+    const mesh = node as Mesh;
+    for (const [name, index] of Object.entries(mesh.morphTargetDictionary ?? {})) {
+      const short = name.replace(/^.*Fcl_/, '');
+      found.set(short, [...(found.get(short) ?? []), { mesh, index }]);
+    }
+  });
+  return (name, value) => {
+    for (const { mesh, index } of found.get(name) ?? []) mesh.morphTargetInfluences![index] = value;
+  };
+}
+
 export async function loadVrmFigure(url: string): Promise<Figure> {
   const loader = new GLTFLoader();
   loader.register(parser => new VRMLoaderPlugin(parser));
@@ -79,6 +95,10 @@ export async function loadVrmFigure(url: string): Promise<Figure> {
   const hips = vrm.humanoid.getNormalizedBoneNode('hips')!.getWorldPosition(new Vector3());
   vrm.scene.position.sub(hips);
 
+  const expression = createExpression();
+  const morph = findMorphs(vrm.scene);
+  const bone = (name: VRMHumanBoneName) => vrm.humanoid.getNormalizedBoneNode(name);
+
   const figure: Figure = {
     object,
     applyFrame(frame) {
@@ -86,6 +106,23 @@ export async function loadVrmFigure(url: string): Promise<Figure> {
         vrm.humanoid.getNormalizedBoneNode(bone as VRMHumanBoneName)!.quaternion.set(...q);
       }
       vrm.update(0);
+    },
+    setFace: expression.set,
+    update(dtMs) {
+      const x = expression.update(dtMs);
+      morph('BRW_Angry', x.browsDown);
+      morph('BRW_Surprised', x.browsUp * 1.8);
+      morph('EYE_Spread', x.browsUp);
+      morph('BRW_Sorrow', x.sad);
+      morph('MTH_Sorrow', x.sad * 0.6);
+      morph('MTH_Fun', x.smile);
+      morph('BRW_Fun', x.smile * 0.5);
+      morph('EYE_Close', x.blink);
+      // Most of the turn is in the head and the rest in the neck, as with people.
+      bone('head')?.quaternion.setFromEuler(new Euler(x.pitch * 0.6, x.yaw * 0.6, 0));
+      bone('neck')?.quaternion.setFromEuler(new Euler(x.pitch * 0.4, x.yaw * 0.4, 0));
+      bone('chest')?.quaternion.setFromEuler(new Euler(-x.breath, 0, 0));
+      vrm.update(dtMs / 1000);
     },
     dispose() { VRMUtils.deepDispose(vrm.scene); },
   };

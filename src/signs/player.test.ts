@@ -2,6 +2,7 @@ import { REST_FRAME } from '../clip/rest';
 import type { Clip, Frame } from '../clip/types';
 import type { Figure } from '../figure/types';
 import { mkClip, mkFrame } from '../test-helpers';
+import { NEUTRAL_FACE } from './face';
 import { ClipPlayer } from './player';
 
 const fake = () => {
@@ -79,4 +80,25 @@ test('clear empties the queue, blends to rest and reports idle', () => {
   p.update(150);
   expect(last(f).pose).toEqual(REST_FRAME.pose);
   expect(idle).toBe(1);
+});
+
+test('the face of a sign starts with it and ends at rest', () => {
+  const faces: unknown[] = [];
+  const f = { ...fake(), setFace: (x: unknown) => { faces.push(x); } };
+  const p = new ClipPlayer(f);
+  const smiling = { ...NEUTRAL_FACE, smile: 1 };
+  p.enqueue({ clip: c(0, 1), tokenIndex: 0, face: smiling });
+  p.update(10);
+  expect(faces).toEqual([smiling]);
+  for (let i = 0; i < 200; i++) p.update(10);
+  expect(faces).toEqual([smiling, NEUTRAL_FACE]);
+});
+
+test('clearing ends the face too', () => {
+  const faces: unknown[] = [];
+  const p = new ClipPlayer({ ...fake(), setFace: (x: unknown) => { faces.push(x); } });
+  p.enqueue({ clip: c(0, 1), tokenIndex: 0, face: { ...NEUTRAL_FACE, sad: 1 } });
+  p.update(10);
+  p.clear();
+  expect(faces.at(-1)).toEqual(NEUTRAL_FACE);
 });
