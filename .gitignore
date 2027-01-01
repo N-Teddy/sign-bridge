@@ -1,0 +1,8 @@
+node_modules
+dist
+.npm-cache
+.superpowers
+.playwright-mcp
+public/models
+public/wasm
+public/signs/index.json
