@@ -99,7 +99,7 @@ export function mkFrame(t: number, x: number, hands?: { left?: boolean; right?: 
 export function mkClip(frames: Frame[], id?: string): Clip;  // fps 30, own-recording, consent true
 ```
 
-- [ ] **Step 1: Set up the project.** `git init`. `npm config set cache D:\npm-cache --location=user` (ask the owner first; it changes a machine setting). Create `package.json` with scripts `dev` (`vite`), `build` (`vite build`), `test` (`vitest run`), `fetch-models`, `build-sign-index`; dev dependencies `vite@^8`, `vitest@^5`, `typescript@^7`, `@types/three`; dependencies `three@^0.188.0`, `@pixiv/three-vrm@^3.7.0`, `@mediapipe/tasks-vision@^1.5.0`. `vite.config.ts` builds both HTML pages. `.gitignore`: `node_modules`, `dist`, `public/models`, `public/wasm`, `public/signs/index.json`.
+- [ ] **Step 1: Set up the project.** `git init`. The owner asked for pnpm, not npm; its store is already on D:. Create `package.json` with scripts `dev` (`vite`), `build` (`vite build`), `test` (`vitest run`), `fetch-models`, `build-sign-index`; dev dependencies `vite@^8`, `vitest@^5`, `typescript@^7`, `@types/three`; dependencies `three@^0.188.0`, `@pixiv/three-vrm@^3.7.0`, `@mediapipe/tasks-vision@^1.5.0`. `vite.config.ts` builds both HTML pages. `.gitignore`: `node_modules`, `dist`, `public/models`, `public/wasm`, `public/signs/index.json`.
 
 - [ ] **Step 2: Write the failing tests**
 
@@ -122,9 +122,9 @@ test.each([
 });
 ```
 
-- [ ] **Step 3: Run `npm test`.** Expected: FAIL, `validateClip` not defined.
+- [ ] **Step 3: Run `pnpm test`.** Expected: FAIL, `validateClip` not defined.
 - [ ] **Step 4: Implement `src/clip/types.ts` and `src/test-helpers.ts`.**
-- [ ] **Step 5: Run `npm test`.** Expected: PASS, 10 tests.
+- [ ] **Step 5: Run `pnpm test`.** Expected: PASS, 10 tests.
 - [ ] **Step 6: Commit** `project skeleton and clip format`.
 - [ ] **Step 7: OWNER STEP.** Ask the owner to create a private online repository and add it as `origin`; push. The project lives on a removable drive and needs an off-machine copy.
 
@@ -194,9 +194,9 @@ test('every function returns finite numbers for REST_FRAME', () =>
   expect(lerpFrame(REST_FRAME, REST_FRAME, 0.3).pose.flat().every(Number.isFinite)).toBe(true));
 ```
 
-- [ ] **Step 2: Run `npm test`.** Expected: FAIL, functions not defined.
+- [ ] **Step 2: Run `pnpm test`.** Expected: FAIL, functions not defined.
 - [ ] **Step 3: Implement `src/clip/rest.ts` and `src/clip/process.ts`.** None of the functions change their input.
-- [ ] **Step 4: Run `npm test`.** Expected: PASS.
+- [ ] **Step 4: Run `pnpm test`.** Expected: PASS.
 - [ ] **Step 5: Commit** `clip processing`.
 
 ---
@@ -258,10 +258,10 @@ test('buildFrame centres on the hips and makes hands wrist-relative', () => {
 test('buildFrame returns null without a pose', () => expect(buildFrame(0, undefined, undefined, [])).toBeNull());
 ```
 
-- [ ] **Step 2: Run `npm test`.** Expected: FAIL.
+- [ ] **Step 2: Run `pnpm test`.** Expected: FAIL.
 - [ ] **Step 3: Implement `src/track/convert.ts`.**
-- [ ] **Step 4: Run `npm test`.** Expected: PASS.
-- [ ] **Step 5: Write `scripts/fetch-models.mjs`.** It downloads `pose_landmarker_full.task` and `hand_landmarker.task` from `https://storage.googleapis.com/mediapipe-models/` (paths `pose_landmarker/pose_landmarker_full/float16/latest/` and `hand_landmarker/hand_landmarker/float16/latest/`) into `public/models/`, and copies `node_modules/@mediapipe/tasks-vision/wasm` to `public/wasm`. Run `npm run fetch-models`. Expected: both `.task` files exist and are larger than 1 MB.
+- [ ] **Step 4: Run `pnpm test`.** Expected: PASS.
+- [ ] **Step 5: Write `scripts/fetch-models.mjs`.** It downloads `pose_landmarker_full.task` and `hand_landmarker.task` from `https://storage.googleapis.com/mediapipe-models/` (paths `pose_landmarker/pose_landmarker_full/float16/latest/` and `hand_landmarker/hand_landmarker/float16/latest/`) into `public/models/`, and copies `node_modules/@mediapipe/tasks-vision/wasm` to `public/wasm`. Run `pnpm run fetch-models`. Expected: both `.task` files exist and are larger than 1 MB.
 - [ ] **Step 6: Implement `src/track/tracker.ts`.** `createTracker` makes a `PoseLandmarker` (1 pose) and a `HandLandmarker` (2 hands), running mode `VIDEO`, GPU delegate, retrying with CPU if creation throws. `track` mutes the video, sets `playbackRate = 0.25`, plays it, and on every `requestVideoFrameCallback` runs both landmarkers with timestamp `metadata.mediaTime * 1000`, calls `buildFrame`, and keeps non-null frames. It resolves on `ended`. Slow playback lets tracking keep up on this laptop; skipped frames are repaired later by `resampleFrames`. Checked by hand in Task 7.
 - [ ] **Step 7: Commit** `tracking`.
 
@@ -311,10 +311,10 @@ test('HAND_SEGMENTS has 21 links over 21 points', () => {
 });
 ```
 
-- [ ] **Step 2: Run `npm test`.** Expected: FAIL.
+- [ ] **Step 2: Run `pnpm test`.** Expected: FAIL.
 - [ ] **Step 3: Implement the three files.** The stick figure draws `stickGeometry` as line segments plus a sphere for the head and small spheres at fingertips.
-- [ ] **Step 4: Run `npm test`.** Expected: PASS.
-- [ ] **Step 5: See it.** Temporarily mount a stick figure with `REST_FRAME` in `index.html`; `npm run dev`; a figure with arms at its sides is visible and centred.
+- [ ] **Step 4: Run `pnpm test`.** Expected: PASS.
+- [ ] **Step 5: See it.** Temporarily mount a stick figure with `REST_FRAME` in `index.html`; `pnpm run dev`; a figure with arms at its sides is visible and centred.
 - [ ] **Step 6: Commit** `stage and stick figure`.
 
 ---
@@ -393,9 +393,9 @@ test('solvePose survives a frame with every point in one place', () => {
 });
 ```
 
-- [ ] **Step 2: Run `npm test`.** Expected: FAIL.
+- [ ] **Step 2: Run `pnpm test`.** Expected: FAIL.
 - [ ] **Step 3: Implement `src/figure/retarget.ts`** using three's `Vector3`, `Quaternion` and `Matrix4`. `basisRotation` makes each basis orthonormal (keep `forward`, remove its part from `across`, cross them for the third axis) and returns target-basis times the inverse of rest-basis.
-- [ ] **Step 4: Run `npm test`.** Expected: PASS.
+- [ ] **Step 4: Run `pnpm test`.** Expected: PASS.
 - [ ] **Step 5: Commit** `points to bone rotations`.
 
 ---
@@ -425,9 +425,9 @@ test('missingBones lists what the avatar lacks', () => {
 });
 ```
 
-- [ ] **Step 3: Run `npm test`.** Expected: FAIL.
+- [ ] **Step 3: Run `pnpm test`.** Expected: FAIL.
 - [ ] **Step 4: Implement `src/figure/vrm.ts`.** Load with `GLTFLoader` and `VRMLoaderPlugin`; call `VRMUtils.rotateVRM0` so every model faces +Z. Measure the `RestSkeleton` from the normalized bones in their rest pose: a bone's direction is its child's position minus its own (a distal finger bone reuses its parent's direction); the hand basis uses `hand → middleProximal` and `littleProximal → indexProximal`. `applyFrame` sets each normalized bone's quaternion from `solvePose` and calls `vrm.update(0)`. Shift the model so its hips sit at the origin.
-- [ ] **Step 5: Run `npm test`.** Expected: PASS.
+- [ ] **Step 5: Run `pnpm test`.** Expected: PASS.
 - [ ] **Step 6: See it.** Temporarily mount the avatar with `REST_FRAME`; it stands facing the camera with arms at its sides, no twisted limbs.
 - [ ] **Step 7: Commit** `rigged avatar`.
 
@@ -477,10 +477,10 @@ test('saveClip refuses an id that is a path', () =>
   expect(() => saveClip(tmp, { ...mkClip([mkFrame(0, 0), mkFrame(33, 1)]), id: '../../evil' })).toThrow(/id/));
 ```
 
-- [ ] **Step 2: Run `npm test`.** Expected: FAIL.
+- [ ] **Step 2: Run `pnpm test`.** Expected: FAIL.
 - [ ] **Step 3: Implement `prepareClip`, `saveClip`, the dev route and the page.**
-- [ ] **Step 4: Run `npm test`.** Expected: PASS.
-- [ ] **Step 5: See it.** `npm run dev`, open `/clip-maker.html`, record a wave at the laptop camera. Expected: tracking finishes, both figures copy the wave beside the video, and Save creates `public/signs/TEST-WAVE.json`. Delete that file afterwards.
+- [ ] **Step 4: Run `pnpm test`.** Expected: PASS.
+- [ ] **Step 5: See it.** `pnpm run dev`, open `/clip-maker.html`, record a wave at the laptop camera. Expected: tracking finishes, both figures copy the wave beside the video, and Save creates `public/signs/TEST-WAVE.json`. Delete that file afterwards.
 - [ ] **Step 6: Commit** `clip maker`.
 
 ---
@@ -573,9 +573,9 @@ test('the lexicon is complete and consistent', () => {
 });
 ```
 
-- [ ] **Step 2: Run `npm test`.** Expected: FAIL.
+- [ ] **Step 2: Run `pnpm test`.** Expected: FAIL.
 - [ ] **Step 3: Implement `text-to-signs.ts` and write `lexicon.json`.**
-- [ ] **Step 4: Run `npm test`.** Expected: PASS.
+- [ ] **Step 4: Run `pnpm test`.** Expected: PASS.
 - [ ] **Step 5: Commit** `text to signs`.
 
 ---
@@ -665,9 +665,9 @@ test('getClip returns null for a missing or broken clip and keeps working', asyn
 });
 ```
 
-- [ ] **Step 2: Run `npm test`.** Expected: FAIL.
+- [ ] **Step 2: Run `pnpm test`.** Expected: FAIL.
 - [ ] **Step 3: Implement the three files.**
-- [ ] **Step 4: Run `npm test`.** Expected: PASS.
+- [ ] **Step 4: Run `pnpm test`.** Expected: PASS.
 - [ ] **Step 5: Commit** `sign library and player`.
 
 ---
@@ -741,9 +741,9 @@ test('setLang restarts in the new language', () => {
 });
 ```
 
-- [ ] **Step 2: Run `npm test`.** Expected: FAIL.
+- [ ] **Step 2: Run `pnpm test`.** Expected: FAIL.
 - [ ] **Step 3: Implement `src/speech/recogniser.ts`.**
-- [ ] **Step 4: Run `npm test`.** Expected: PASS.
+- [ ] **Step 4: Run `pnpm test`.** Expected: PASS.
 - [ ] **Step 5: Commit** `speech source`.
 
 ---
@@ -841,10 +841,10 @@ test('every string exists in both languages', () =>
   expect(Object.keys(STRINGS.fr).sort()).toEqual(Object.keys(STRINGS.en).sort()));
 ```
 
-- [ ] **Step 2: Run `npm test`.** Expected: FAIL.
+- [ ] **Step 2: Run `pnpm test`.** Expected: FAIL.
 - [ ] **Step 3: Implement the controller and the page.** The page picks the figure from `FIGURE_KIND`.
-- [ ] **Step 4: Run `npm test`.** Expected: PASS.
-- [ ] **Step 5: See it on the laptop.** `npm run dev`; type `hello yes no`; the avatar signs the three trial clips in order and the caption highlight follows. Press the microphone, say "thank you"; it is signed. Switch to FR, say "merci"; it is signed.
+- [ ] **Step 4: Run `pnpm test`.** Expected: PASS.
+- [ ] **Step 5: See it on the laptop.** `pnpm run dev`; type `hello yes no`; the avatar signs the three trial clips in order and the caption highlight follows. Press the microphone, say "thank you"; it is signed. Switch to FR, say "merci"; it is signed.
 - [ ] **Step 6: See it on a phone (OWNER STEP).** Connect an Android phone by USB, turn on USB debugging, and use `chrome://inspect` port forwarding for port 5173. Open `localhost:5173` in Chrome on the phone and repeat Step 5. Note the frame rate by eye; report it if the avatar stutters.
 - [ ] **Step 7: Commit** `speak screen`.
 
@@ -869,8 +869,8 @@ test('every sign, letter and digit has a valid clip', () => {
 });
 ```
 
-- [ ] **Step 2: Run `npm test`.** Expected: FAIL, listing the 76 ids not yet recorded.
+- [ ] **Step 2: Run `pnpm test`.** Expected: FAIL, listing the 76 ids not yet recorded.
 - [ ] **Step 3:** The owner records the missing clips in the clip maker, copying an online ASL dictionary, trimming each so it starts and ends with the hands in signing position.
-- [ ] **Step 4: Run `npm test`.** Expected: PASS.
+- [ ] **Step 4: Run `pnpm test`.** Expected: PASS.
 - [ ] **Step 5:** Say or type each of these and watch the whole sentence: "Hello, my name is Teddy", "Where is the meeting room?", "Bonjour, je m'appelle Teddy", "Où sont les toilettes ?". Re-record any sign that does not match its dictionary entry.
 - [ ] **Step 6: Commit** `first sign list`.
