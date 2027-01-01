@@ -1,0 +1,18 @@
+avatar.vrm is "VRM1_Constraint_Twist_Sample" v1.0.1, (c) 2022 pixiv Inc.
+
+Downloaded from:
+https://github.com/vrm-c/vrm-specification/tree/master/samples/VRM1_Constraint_Twist_Sample
+Licence: VRM Public License 1.0, https://vrm.dev/licenses/1.0/
+
+Settings stored in the file:
+  avatarPermission: everyone
+  commercialUsage: corporation
+  creditNotation: unnecessary
+  allowRedistribution: true
+  modification: allowModificationRedistribution
+  allowAntisocialOrHateUsage: false
+  allowPoliticalOrReligiousUsage: true
+  allowExcessivelyViolentUsage: true
+  allowExcessivelySexualUsage: true
+
+It is a placeholder avatar for the demo.
