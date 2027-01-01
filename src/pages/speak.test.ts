@@ -1,7 +1,7 @@
 import lexicon from '../../public/signs/lexicon.json';
 import type { SignLibrary } from '../signs/library';
 import type { ClipPlayer, PlayItem } from '../signs/player';
-import type { Lexicon } from '../signs/text-to-signs';
+import type { Lang, Lexicon } from '../signs/text-to-signs';
 import type { SpeechError, SpeechSource } from '../speech/recogniser';
 import { mkClip, mkFrame } from '../test-helpers';
 import { createSpeakController, STRINGS, type SpeakView } from './speak';
@@ -18,7 +18,8 @@ class FakeSpeech implements SpeechSource {
   active = false;
   lang = '';
   onInterim: ((t: string) => void) | null = null;
-  onFinal: ((t: string) => void) | null = null;
+  onFinal: ((t: string, lang: Lang) => void) | null = null;
+  bilingual = true;
   onError: ((e: SpeechError) => void) | null = null;
   start(lang: string) { this.active = true; this.lang = lang; }
   stop() { this.active = false; }
@@ -86,7 +87,7 @@ test('final speech is signed in the chosen language', async () => {
   expect(speech.lang).toBe('fr');
   speech.onInterim!('mer');
   expect(view.heard).toBe('mer');
-  speech.onFinal!('merci');
+  speech.onFinal!('merci', 'fr');
   await flush();
   expect(view.heard).toBe('');
   expect(played()).toEqual(['THANK-YOU']);
@@ -177,4 +178,22 @@ test('the microphone stops when the camera takes its turn', () => {
   expect(speech.active).toBe(false);
   expect(view.listening).toBe(false);
   expect(view.heard).toBe('');
+});
+
+test('French is signed while the page is in English, spoken or typed', async () => {
+  speech.onFinal!('merci', 'fr');
+  await flush();
+  await ctl.submitText('Bonjour');
+  expect(played()).toEqual(['THANK-YOU', 'HELLO']);
+  expect(view.lang).toBe('en');
+});
+
+test('while listening, the page says which languages it understands', () => {
+  ctl.toggleMic();
+  expect(view.hint).toBe('hint-both');
+  speech.bilingual = false;
+  ctl.setLang('fr');
+  expect(view.hint).toBe('hint-one');
+  ctl.toggleMic();
+  expect(view.hint).toBeNull();
 });

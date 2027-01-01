@@ -9,6 +9,7 @@ import { sentencesToSigns } from '../signs/face';
 import type { Lang } from '../signs/text-to-signs';
 import { mountWatch } from './watch-screen';
 import { createSpeechSource, type SpeechError, type SpeechSource } from '../speech/recogniser';
+import { languageOf } from '../speech/which-language';
 
 export type StatusKey = SpeechError;
 
@@ -21,6 +22,8 @@ export interface SpeakView {
   status: StatusKey | null;
   lang: Lang;
   listening: boolean;
+  /** Which languages it is listening for. */
+  hint: 'hint-both' | 'hint-one' | null;
 }
 
 export const STRINGS: Record<Lang, Record<string, string>> = {
@@ -30,6 +33,8 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     'sign-it': 'Sign it',
     'type-here': 'Or type here',
     clear: 'Clear',
+    'hint-both': 'Listening. Speak English or French.',
+    'hint-one': 'Listening. Speak English, or tap FR for French.',
     unsupported: 'This browser cannot listen. Type your words instead.',
     'permission-denied': 'The microphone is blocked. Allow it in the browser settings, or type your words.',
     network: 'Listening needs an internet connection. Type your words instead.',
@@ -52,7 +57,7 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     'camera-unsure': 'I did not recognise that sign. Try again.',
     'camera-blocked': 'The camera is blocked or missing. Allow it in the browser settings.',
     'camera-failed': 'The camera tracking did not load. Reload the page and try again.',
-    'camera-privacy': 'The camera picture stays on this device.',
+    'camera-privacy': 'The camera picture stays on this device. Reading signs is an experiment: it knows 50 signs and makes mistakes, so check the words before you rely on them.',
     notice: 'Demo. A computer traced the signs from videos of signers, and no deaf person has checked the result. This does not replace an interpreter.',
     sources: 'Where the signs come from',
   },
@@ -62,6 +67,8 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     'sign-it': 'Signer',
     'type-here': 'Ou écrivez ici',
     clear: 'Effacer',
+    'hint-both': "J'écoute. Parlez en français ou en anglais.",
+    'hint-one': "J'écoute. Parlez en français, ou touchez EN pour l'anglais.",
     unsupported: 'Ce navigateur ne peut pas écouter. Écrivez vos mots.',
     'permission-denied': 'Le micro est bloqué. Autorisez-le dans les réglages du navigateur, ou écrivez vos mots.',
     network: "L'écoute a besoin d'une connexion internet. Écrivez vos mots.",
@@ -84,7 +91,7 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     'camera-unsure': "Je n'ai pas reconnu ce signe. Réessayez.",
     'camera-blocked': 'La caméra est bloquée ou absente. Autorisez-la dans les réglages du navigateur.',
     'camera-failed': "Le suivi de la caméra ne s'est pas chargé. Rechargez la page et réessayez.",
-    'camera-privacy': "L'image de la caméra reste sur cet appareil.",
+    'camera-privacy': "L'image de la caméra reste sur cet appareil. La lecture des signes est un essai : elle connaît 50 signes et fait des erreurs. Vérifiez les mots avant de vous y fier.",
     notice: "Démo. Un ordinateur a tracé les signes à partir de vidéos, et aucune personne sourde n'a vérifié le résultat. Ceci ne remplace pas un interprète.",
     sources: "D'où viennent les signes",
   },
@@ -94,9 +101,10 @@ export function createSpeakController(
   { library, player, speech }: { library: SignLibrary; player: ClipPlayer; speech: SpeechSource },
   onChange: (view: SpeakView) => void,
 ) {
-  const view: SpeakView = { tokens: [], unsigned: [], active: null, heard: '', status: null, lang: 'en', listening: false };
+  const view: SpeakView = { tokens: [], unsigned: [], active: null, heard: '', status: null, lang: 'en', listening: false, hint: null };
   const update = (change: Partial<SpeakView>) => {
     Object.assign(view, change);
+    view.hint = !view.listening ? null : speech.bilingual ? 'hint-both' : 'hint-one';
     onChange({ ...view });
   };
   /** Sentences are queued one after another, however long each takes to load. */
@@ -115,8 +123,9 @@ export function createSpeakController(
     update({ active: null });
   };
 
-  const submitText = (text: string): Promise<void> => {
-    const sentences = sentencesToSigns(text, view.lang, library.lexicon, library.has);
+  /** People mix languages, so the words decide, and the EN/FR button only settles what could be either. */
+  const submitText = (text: string, lang: Lang = languageOf(text, view.lang)): Promise<void> => {
+    const sentences = sentencesToSigns(text, lang, library.lexicon, library.has);
     const signs = sentences.map(s => s.token);
     const startsCaption = !playing && sentencesLoading === 0;
     const base = startsCaption ? 0 : view.tokens.length;
@@ -144,9 +153,9 @@ export function createSpeakController(
   };
 
   speech.onInterim = heard => update({ heard });
-  speech.onFinal = text => {
+  speech.onFinal = (text, lang) => {
     update({ heard: '' });
-    void submitText(text);
+    void submitText(text, lang);
   };
   speech.onError = status => update({ status, heard: '', listening: false });
 
@@ -210,7 +219,7 @@ export async function mountSpeak(): Promise<void> {
     mic.textContent = s[view.listening ? 'mic-off' : 'mic-on'];
     mic.classList.toggle('on', view.listening);
     for (const lang of ['en', 'fr'] as const) el(lang).setAttribute('aria-pressed', String(view.lang === lang));
-    el('heard').textContent = view.heard;
+    el('heard').textContent = view.heard || (view.hint ? s[view.hint] : '');
     el('status').textContent = view.status ? s[view.status] : '';
     caption.replaceChildren(...view.tokens.flatMap((token, i) => {
       if (!token) return [];

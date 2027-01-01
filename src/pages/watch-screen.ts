@@ -100,7 +100,8 @@ export function mountWatch(library: SignLibrary, language: () => Lang) {
       return;
     }
     camera.srcObject = stream;
-    await camera.play();
+    // Stopping while the picture is still opening makes play() fail; the turn check below handles that.
+    await camera.play().catch(() => {});
     loading ??= prepare();
     const ready = await loading.catch(error => {
       console.error(error);
