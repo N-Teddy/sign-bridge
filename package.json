@@ -5,8 +5,8 @@
   "type": "module",
   "packageManager": "pnpm@12.11.2",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
+    "dev": "node scripts/build-sign-index.mjs && vite",
+    "build": "node scripts/build-sign-index.mjs && vite build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "fetch-models": "node scripts/fetch-models.mjs",
