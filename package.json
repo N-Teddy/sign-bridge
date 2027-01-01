@@ -1,0 +1,26 @@
+{
+  "name": "sign-language-demo",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "fetch-models": "node scripts/fetch-models.mjs",
+    "build-sign-index": "node scripts/build-sign-index.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^1.5.0",
+    "@pixiv/three-vrm": "^3.7.0",
+    "three": "^0.188.0"
+  }
+}
