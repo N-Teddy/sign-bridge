@@ -27,6 +27,7 @@ class FakeSpeech implements SpeechSource {
 }
 
 let player: FakePlayer, speech: FakeSpeech, view: SpeakView, broken: Set<string>;
+let missing: Set<string>;
 let delays: Record<string, Promise<void>>;
 let ctl: ReturnType<typeof createSpeakController>;
 const flush = () => new Promise(resolve => setTimeout(resolve));
@@ -37,9 +38,10 @@ beforeEach(() => {
   speech = new FakeSpeech();
   broken = new Set();
   delays = {};
+  missing = new Set();
   const library: SignLibrary = {
     lexicon: lexicon as Lexicon,
-    has: () => true,
+    has: id => !missing.has(id),
     getClip: async id => {
       await delays[id];
       return broken.has(id) ? null : mkClip([mkFrame(0, 0), mkFrame(33, 1)], id);
@@ -53,6 +55,18 @@ test('typed text queues signs and fills the caption', async () => {
   expect(view.tokens).toEqual(['hello', 'teddy']);
   expect(player.items.map(i => [i.clip.id, i.tokenIndex])).toEqual(
     [['HELLO', 0], ['LETTER-T', 1], ['LETTER-E', 1], ['LETTER-D', 1], ['LETTER-D', 1], ['LETTER-Y', 1]]);
+});
+
+test('a word with no sign stays in the caption, marked as unsigned', async () => {
+  missing.add('LETTER-Z');
+  await ctl.submitText('hello Zed friend');
+  expect(view.tokens).toEqual(['hello', 'zed', 'friend']);
+  expect(view.unsigned).toEqual([1]);
+  expect(player.items.map(i => [i.clip.id, i.tokenIndex])).toEqual([['HELLO', 0], ['FRIEND', 2]]);
+  await ctl.submitText('Zed');
+  expect(view.unsigned).toEqual([1, 3]);
+  ctl.clear();
+  expect(view.unsigned).toEqual([]);
 });
 
 test('a broken clip is skipped and the rest still play', async () => {

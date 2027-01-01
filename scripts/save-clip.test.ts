@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { mkClip, mkFrame } from '../src/test-helpers';
-import { listClips, readSign, saveClip } from './save-clip';
+import { ClipExistsError, listClips, readSign, saveClip } from './save-clip';
 
 let tmp: string;
 beforeEach(() => { tmp = mkdtempSync(path.join(tmpdir(), 'clips-')); });
@@ -14,6 +14,16 @@ test('saveClip writes the clip under its id', () => {
   const file = saveClip(tmp, mkClip(frames(), 'HELLO'));
   expect(path.basename(file)).toBe('HELLO.json');
   expect(JSON.parse(readFileSync(file, 'utf8')).id).toBe('HELLO');
+});
+
+test('saveClip keeps the clip it already has unless told to replace it', () => {
+  const file = saveClip(tmp, mkClip(frames(), 'HELLO'));
+  const before = readFileSync(file, 'utf8');
+  const other = mkClip([mkFrame(0, 5), mkFrame(33, 6)], 'HELLO');
+  expect(() => saveClip(tmp, other)).toThrow(ClipExistsError);
+  expect(readFileSync(file, 'utf8')).toBe(before);
+  saveClip(tmp, other, true);
+  expect(JSON.parse(readFileSync(file, 'utf8')).frames[0].pose[0][0]).toBe(5);
 });
 
 test('saveClip refuses an id that is a path', () => {

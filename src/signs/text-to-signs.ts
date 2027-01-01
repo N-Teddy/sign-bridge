@@ -12,7 +12,9 @@ export interface Lexicon { signs: string[]; en: LangTable; fr: LangTable }
 /** `text` is what the caption shows; it is empty on the second and later signs of a phrase. */
 export type SignToken =
   | { kind: 'sign'; id: string; text: string }
-  | { kind: 'spell'; ids: string[]; text: string };
+  | { kind: 'spell'; ids: string[]; text: string }
+  /** No sign, and not every letter has a clip: half a word would say something else. */
+  | { kind: 'unsigned'; text: string };
 
 const FRENCH_ELISION = /(?<![a-z0-9'])(qu|[jldmtsnc])'(?=[a-z0-9])/g;
 const ELIDED = /^(qu|[jldmtsnc])'$/;
@@ -84,8 +86,9 @@ export function textToSigns(
       out.push({ kind: 'sign', id, text: word });
       continue;
     }
-    const ids = [...word].filter(ch => ch !== "'").map(letterId).filter(available);
-    if (ids.length) out.push({ kind: 'spell', ids, text: word });
+    const ids = [...word].filter(ch => ch !== "'").map(letterId);
+    if (!ids.length) continue;
+    out.push(ids.every(available) ? { kind: 'spell', ids, text: word } : { kind: 'unsigned', text: word });
   }
   return out;
 }

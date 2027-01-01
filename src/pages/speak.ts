@@ -1,6 +1,7 @@
 import { FIGURE_KIND } from '../config';
 import { createStage } from '../figure/stage';
 import { createStickFigure } from '../figure/stick';
+import { createSwapFigure } from '../figure/swap';
 import { loadVrmFigure } from '../figure/vrm';
 import { loadLibrary, type SignLibrary } from '../signs/library';
 import { ClipPlayer } from '../signs/player';
@@ -11,6 +12,8 @@ export type StatusKey = SpeechError;
 
 export interface SpeakView {
   tokens: string[];
+  /** Places in `tokens` of words that have no sign and cannot be spelled. */
+  unsigned: number[];
   active: number | null;
   heard: string;
   status: StatusKey | null;
@@ -51,7 +54,7 @@ export function createSpeakController(
   { library, player, speech }: { library: SignLibrary; player: ClipPlayer; speech: SpeechSource },
   onChange: (view: SpeakView) => void,
 ) {
-  const view: SpeakView = { tokens: [], active: null, heard: '', status: null, lang: 'en', listening: false };
+  const view: SpeakView = { tokens: [], unsigned: [], active: null, heard: '', status: null, lang: 'en', listening: false };
   const update = (change: Partial<SpeakView>) => {
     Object.assign(view, change);
     onChange({ ...view });
@@ -77,11 +80,15 @@ export function createSpeakController(
     const startsCaption = !playing && sentencesLoading === 0;
     const base = startsCaption ? 0 : view.tokens.length;
     const words = signs.map(s => s.text);
-    update({ tokens: startsCaption ? words : [...view.tokens, ...words] });
+    const unsigned = signs.flatMap((s, i) => (s.kind === 'unsigned' ? [base + i] : []));
+    update({
+      tokens: startsCaption ? words : [...view.tokens, ...words],
+      unsigned: startsCaption ? unsigned : [...view.unsigned, ...unsigned],
+    });
 
     const mine = round;
     const clips = signs.flatMap((s, i) =>
-      (s.kind === 'sign' ? [s.id] : s.ids).map(id => ({ clip: library.getClip(id), tokenIndex: base + i })));
+      (s.kind === 'sign' ? [s.id] : s.kind === 'spell' ? s.ids : []).map(id => ({ clip: library.getClip(id), tokenIndex: base + i })));
     sentencesLoading++;
     loading = loading.then(async () => {
       for (const { clip: coming, tokenIndex } of clips) {
@@ -122,7 +129,7 @@ export function createSpeakController(
       round++;
       playing = false;
       player.clear();
-      update({ tokens: [], active: null, heard: '', status: null });
+      update({ tokens: [], unsigned: [], active: null, heard: '', status: null });
     },
   };
 }
@@ -133,14 +140,13 @@ export async function mountSpeak(): Promise<void> {
   const text = el<HTMLInputElement>('text');
   const mic = el<HTMLButtonElement>('mic');
 
-  const loadFigure = async () => {
-    if (FIGURE_KIND === 'stick') return createStickFigure();
-    return loadVrmFigure('/avatar/avatar.vrm').catch(error => {
-      console.warn('The avatar did not load, showing the drawn figure instead', error);
-      return createStickFigure();
-    });
-  };
-  const [library, figure] = await Promise.all([loadLibrary(), loadFigure()]);
+  // The avatar is a big download, so the drawn figure signs until it arrives.
+  const figure = createSwapFigure(createStickFigure());
+  if (FIGURE_KIND === 'vrm') {
+    loadVrmFigure('/avatar/avatar.vrm').then(figure.use, (error: unknown) =>
+      console.warn('The avatar did not load, so the drawn figure stays', error));
+  }
+  const library = await loadLibrary();
   const stage = createStage(el<HTMLCanvasElement>('stage'));
   stage.add(figure);
   const player = new ClipPlayer(figure);
@@ -162,6 +168,7 @@ export async function mountSpeak(): Promise<void> {
       const word = document.createElement('span');
       word.textContent = token;
       word.classList.toggle('active', i === view.active);
+      word.classList.toggle('unsigned', view.unsigned.includes(i));
       return [word, ' '];
     }));
     caption.querySelector('.active')?.scrollIntoView({ block: 'nearest' });

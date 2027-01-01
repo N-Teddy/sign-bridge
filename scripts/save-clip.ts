@@ -4,10 +4,13 @@ import path from 'node:path';
 import type { Plugin } from 'vite';
 import { validateClip } from '../src/clip/types.ts';
 
+export class ClipExistsError extends Error {}
+
 /** Writes a valid clip to <dir>/<id>.json. validateClip limits the id to A-Z, 0-9 and -, so it cannot be a path. */
-export function saveClip(dir: string, body: unknown): string {
+export function saveClip(dir: string, body: unknown, replace = false): string {
   const clip = validateClip(body);
   const file = path.join(dir, `${clip.id}.json`);
+  if (!replace && existsSync(file)) throw new ClipExistsError(`There is already a clip for ${clip.id}`);
   writeFileSync(file, JSON.stringify(clip));
   return file;
 }
@@ -51,9 +54,9 @@ export function signsRoutes(dir: string): Plugin {
         res.setHeader('content-type', 'application/json');
         try {
           if (req.method !== 'POST') throw new Error('Expected POST');
-          res.end(JSON.stringify({ saved: saveClip(dir, await readJson(req)) }));
+          res.end(JSON.stringify({ saved: saveClip(dir, await readJson(req), req.url?.endsWith('?replace=1')) }));
         } catch (error) {
-          res.statusCode = 400;
+          res.statusCode = error instanceof ClipExistsError ? 409 : 400;
           res.end(JSON.stringify({ error: (error as Error).message }));
         }
       });

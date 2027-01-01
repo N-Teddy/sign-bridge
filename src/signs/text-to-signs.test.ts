@@ -4,7 +4,7 @@ import { normalise, textToSigns, type Lexicon, type SignToken } from './text-to-
 const lex = lexicon as Lexicon;
 const all = () => true;
 const ids = (tokens: SignToken[]) =>
-  tokens.map(x => (x.kind === 'sign' ? x.id : x.ids.map(i => i.replace(/^(LETTER|NUM)-/, '')).join('')));
+  tokens.flatMap(x => x.kind === 'unsigned' ? [] : (x.kind === 'sign' ? x.id : x.ids.map(i => i.replace(/^(LETTER|NUM)-/, '')).join('')));
 
 test('normalise splits French elisions and drops English possessives', () => {
   expect(normalise('J’ai l’été, qu’il', 'fr')).toEqual(["j'", 'ai', "l'", 'ete', "qu'", 'il']);
@@ -67,7 +67,8 @@ test('hyphenated French questions are read word by word', () => {
 test('a phrase of two signs carries its text on the first token only', () =>
   expect(textToSigns('my name is', 'en', lex, all).map(t => t.text)).toEqual(['my name is', '']));
 
-test('letters with no clip are left out, and the rest still come', () => {
-  const t = textToSigns('hello zed', 'en', lex, id => id !== 'LETTER-Z');
-  expect(t[1]).toEqual({ kind: 'spell', ids: ['LETTER-E', 'LETTER-D'], text: 'zed' });
+test('a word that cannot be spelled in full is reported as unsigned, never half spelled', () => {
+  const t = textToSigns('hello zed Ben', 'en', lex, id => id !== 'LETTER-Z');
+  expect(t.map(x => x.kind)).toEqual(['sign', 'unsigned', 'spell']);
+  expect(t[1]).toEqual({ kind: 'unsigned', text: 'zed' });
 });

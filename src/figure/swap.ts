@@ -1,0 +1,26 @@
+import { Group } from 'three';
+import type { Frame } from '../clip/types';
+import type { Figure } from './types';
+
+/** A figure that can be exchanged for another one while it is signing. */
+export function createSwapFigure(first: Figure): Figure & { use(next: Figure): void } {
+  const object = new Group();
+  object.add(first.object);
+  let current = first;
+  let last: Frame | null = null;
+  return {
+    object,
+    applyFrame(frame) {
+      last = frame;
+      current.applyFrame(frame);
+    },
+    use(next) {
+      if (last) next.applyFrame(last);
+      object.remove(current.object);
+      current.dispose();
+      current = next;
+      object.add(next.object);
+    },
+    dispose: () => current.dispose(),
+  };
+}

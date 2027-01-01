@@ -210,13 +210,19 @@ export function mountClipMaker(): void {
       { id: id.value, source: { kind: 'own-recording', signer: signer.value.trim(), consent: consent.checked } },
       { startMs: +start.value - offset(), endMs: +end.value - offset() },
     );
-    const res = await fetch('/__save-clip', {
+    const send = (query = '') => fetch(`/__save-clip${query}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(clip),
     });
+    let res = await send();
+    if (res.status === 409) {
+      if (!confirm(`There is already a clip for ${clip.id}. Replace it?`)) return say('Not saved.');
+      res = await send('?replace=1');
+    }
     const reply = await res.json().catch(() => ({ error: 'Saving only works with "pnpm dev"' }));
     if (!res.ok) throw new Error(reply.error);
+    id.value = '';
     say(`Saved ${clip.id}. Type the next sign's name and record again.`);
   });
   refresh();
