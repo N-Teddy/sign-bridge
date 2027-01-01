@@ -4,6 +4,57 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Clip maker</title>
+    <link rel="icon" href="data:," />
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0 auto; max-width: 1200px; padding: 20px; font: 16px/1.5 system-ui, sans-serif; color: #1b2430; background: #f4f6f8; }
+      h1 { font-size: 22px; margin: 0 0 12px; }
+      form, .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 12px; }
+      input[type='text'] { font: inherit; padding: 8px 10px; border: 1px solid #8a96a3; border-radius: 6px; background: #fff; }
+      button, .file { font: inherit; padding: 8px 14px; border: 1px solid #1d4f91; border-radius: 6px; background: #fff; color: #1d4f91; cursor: pointer; }
+      button#save { background: #1d4f91; color: #fff; }
+      button:disabled { opacity: 0.45; cursor: default; }
+      .file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+      .file:focus-within, button:focus-visible, input:focus-visible { outline: 3px solid #f2a900; outline-offset: 2px; }
+      .panes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+      figure { margin: 0; position: relative; }
+      video, canvas { display: block; width: 100%; aspect-ratio: 1; background: #dde3ea; border-radius: 8px; object-fit: contain; }
+      video.live { transform: scaleX(-1); }
+      figcaption { font-size: 14px; color: #4a5766; margin-top: 4px; }
+      #count { position: absolute; inset: 0; display: grid; place-items: center; font-size: 96px; font-weight: 700; color: #fff; text-shadow: 0 2px 12px #000; pointer-events: none; }
+      .slider { display: grid; grid-template-columns: 70px 1fr; align-items: center; gap: 10px; }
+      progress { width: 100%; }
+      #status { min-height: 1.5em; }
+      #status.bad { color: #a4161a; font-weight: 600; }
+      @media (max-width: 700px) { .panes { grid-template-columns: 1fr; } }
+    </style>
   </head>
-  <body></body>
+  <body>
+    <h1>Clip maker</h1>
+    <form onsubmit="return false">
+      <label>Sign <input type="text" id="id" placeholder="THANK-YOU" autocomplete="off" /></label>
+      <label>Signer <input type="text" id="signer" placeholder="Name" /></label>
+      <label><input type="checkbox" id="consent" /> The person in this video agreed to their signing being used in this app</label>
+    </form>
+    <div class="row">
+      <button id="record">Record with camera</button>
+      <label class="file">Choose video file <input type="file" id="file" accept="video/*" /></label>
+      <button id="play">Play / pause</button>
+      <button id="save">Save clip</button>
+    </div>
+    <p id="status" role="status">Record a sign, or choose a video. The video stays on this computer.</p>
+    <progress id="progress" max="1" value="0" hidden aria-label="Tracking progress"></progress>
+    <div class="panes">
+      <figure><video id="video" muted playsinline></video><div id="count" aria-live="assertive"></div><figcaption>Video</figcaption></figure>
+      <figure><canvas id="stick"></canvas><figcaption>Stick figure</figcaption></figure>
+      <figure><canvas id="avatar"></canvas><figcaption>Avatar</figcaption></figure>
+    </div>
+    <label class="slider">Position <input type="range" id="scrub" min="0" max="1" step="1" value="0" /></label>
+    <label class="slider">Start <input type="range" id="start" min="0" max="1" step="1" value="0" /></label>
+    <label class="slider">End <input type="range" id="end" min="0" max="1" step="1" value="1" /></label>
+    <script type="module">
+      import { mountClipMaker } from '/src/pages/clip-maker.ts';
+      mountClipMaker();
+    </script>
+  </body>
 </html>

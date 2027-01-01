@@ -5,6 +5,8 @@ export interface Stage {
   add(f: Figure): void;
   remove(f: Figure): void;
   onTick(cb: (dtMs: number) => void): void;
+  /** Drawing competes with tracking for the graphics chip, so it can be switched off. */
+  setRunning(on: boolean): void;
   dispose(): void;
 }
 
@@ -35,18 +37,20 @@ export function createStage(canvas: HTMLCanvasElement): Stage {
 
   const ticks: ((dtMs: number) => void)[] = [];
   let last = performance.now();
-  renderer.setAnimationLoop(() => {
+  const draw = () => {
     const now = performance.now();
     const dt = Math.min(now - last, MAX_STEP_MS);
     last = now;
     for (const cb of ticks) cb(dt);
     renderer.render(scene, camera);
-  });
+  };
+  renderer.setAnimationLoop(draw);
 
   return {
     add: f => { scene.add(f.object); },
     remove: f => { scene.remove(f.object); },
     onTick: cb => { ticks.push(cb); },
+    setRunning: on => { renderer.setAnimationLoop(on ? draw : null); },
     dispose() {
       renderer.setAnimationLoop(null);
       observer.disconnect();

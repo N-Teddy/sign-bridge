@@ -2,7 +2,7 @@ import { FilesetResolver, HandLandmarker, PoseLandmarker } from '@mediapipe/task
 import type { Frame } from '../clip/types';
 import { buildFrame } from './convert';
 
-/** Playing slowly lets tracking see most frames on a laptop without a graphics card. */
+/** Slow enough that the video does not reach the next frame in the moment it takes to pause. */
 const PLAYBACK_RATE = 0.25;
 
 export interface Tracker {
@@ -45,9 +45,12 @@ export async function createTracker(): Promise<Tracker> {
         clockBase += Math.max(latest, 0) + 1000;
       };
       const onEnded = () => { finish(); onProgress?.(1); resolve(frames); };
-      const onFailed = () => { finish(); reject(new Error('The video could not be played')); };
+      const fail = (error: unknown) => { finish(); reject(error); };
+      const onFailed = () => fail(new Error('The video could not be played'));
       const onFrame: VideoFrameRequestCallback = (_now, { mediaTime }) => {
         const t = mediaTime * 1000;
+        // Detection can take longer than a frame lasts, and half a minute the first time.
+        video.pause();
         try {
           if (t > latest) {
             latest = t;
@@ -58,11 +61,12 @@ export async function createTracker(): Promise<Tracker> {
             if (frame) frames.push(frame);
             if (Number.isFinite(video.duration)) onProgress?.(Math.min(1, mediaTime / video.duration));
           }
+          // play() on a video that has ended would start it again from the beginning.
+          if (video.ended || t < latest) return onEnded();
           pending = video.requestVideoFrameCallback(onFrame);
+          video.play().catch(fail);
         } catch (error) {
-          video.pause();
-          finish();
-          reject(error);
+          fail(error);
         }
       };
       video.addEventListener('ended', onEnded);
@@ -72,7 +76,7 @@ export async function createTracker(): Promise<Tracker> {
       video.currentTime = 0;
       video.playbackRate = PLAYBACK_RATE;
       pending = video.requestVideoFrameCallback(onFrame);
-      video.play().catch(error => { finish(); reject(error); });
+      video.play().catch(fail);
     }),
     close() { pose.close(); hands.close(); },
   };

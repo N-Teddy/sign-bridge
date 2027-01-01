@@ -2,6 +2,9 @@ import type { Clip, Frame, Vec3 } from './types';
 
 const SIDES = ['left', 'right'] as const;
 
+/** Frame times are multiples of 33.33…, so a frame meant to sit on a trim point can miss it by a hair. */
+const ROUNDING_MS = 0.01;
+
 const lerpPoints = (a: Vec3[], b: Vec3[], k: number): Vec3[] =>
   a.map((p, i) => p.map((v, axis) => v + (b[i][axis] - v) * k) as Vec3);
 
@@ -73,7 +76,7 @@ export function smoothFrames(frames: Frame[], window = 3): Frame[] {
 }
 
 export function trimClip(clip: Clip, startMs: number, endMs: number): Clip {
-  const kept = clip.frames.filter(f => f.t >= startMs && f.t <= endMs);
+  const kept = clip.frames.filter(f => f.t >= startMs - ROUNDING_MS && f.t <= endMs + ROUNDING_MS);
   if (kept.length < 2) throw new Error('The trimmed clip is too short: keep at least 2 frames');
   return { ...clip, frames: kept.map(f => ({ ...f, t: f.t - kept[0].t })) };
 }
