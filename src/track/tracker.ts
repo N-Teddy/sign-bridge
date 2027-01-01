@@ -1,0 +1,79 @@
+import { FilesetResolver, HandLandmarker, PoseLandmarker } from '@mediapipe/tasks-vision';
+import type { Frame } from '../clip/types';
+import { buildFrame } from './convert';
+
+/** Playing slowly lets tracking see most frames on a laptop without a graphics card. */
+const PLAYBACK_RATE = 0.25;
+
+export interface Tracker {
+  track(video: HTMLVideoElement, onProgress?: (fraction: number) => void): Promise<Frame[]>;
+  close(): void;
+}
+
+export async function createTracker(): Promise<Tracker> {
+  const fileset = await FilesetResolver.forVisionTasks('/wasm');
+  const load = async (delegate: 'GPU' | 'CPU') => {
+    const pose = await PoseLandmarker.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: '/models/pose_landmarker_full.task', delegate },
+      runningMode: 'VIDEO',
+      numPoses: 1,
+    });
+    const hands = await HandLandmarker.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: '/models/hand_landmarker.task', delegate },
+      runningMode: 'VIDEO',
+      numHands: 2,
+    });
+    return { pose, hands };
+  };
+  const { pose, hands } = await load('GPU').catch(error => {
+    console.warn('Tracking on the graphics chip failed, using the processor', error);
+    return load('CPU');
+  });
+  // MediaPipe needs timestamps that only ever increase, across every video this tracker sees.
+  let clockBase = 0;
+
+  return {
+    track: (video, onProgress) => new Promise((resolve, reject) => {
+      const frames: Frame[] = [];
+      let latest = -1;
+      let pending = 0;
+      const finish = () => {
+        video.cancelVideoFrameCallback(pending);
+        video.removeEventListener('ended', onEnded);
+        video.removeEventListener('error', onFailed);
+        video.playbackRate = 1;
+        clockBase += Math.max(latest, 0) + 1000;
+      };
+      const onEnded = () => { finish(); onProgress?.(1); resolve(frames); };
+      const onFailed = () => { finish(); reject(new Error('The video could not be played')); };
+      const onFrame: VideoFrameRequestCallback = (_now, { mediaTime }) => {
+        const t = mediaTime * 1000;
+        try {
+          if (t > latest) {
+            latest = t;
+            const p = pose.detectForVideo(video, clockBase + t);
+            const h = hands.detectForVideo(video, clockBase + t);
+            const frame = buildFrame(t, p.worldLandmarks[0], p.landmarks[0],
+              h.worldLandmarks.map((world, i) => ({ world, image: h.landmarks[i] })));
+            if (frame) frames.push(frame);
+            if (Number.isFinite(video.duration)) onProgress?.(Math.min(1, mediaTime / video.duration));
+          }
+          pending = video.requestVideoFrameCallback(onFrame);
+        } catch (error) {
+          video.pause();
+          finish();
+          reject(error);
+        }
+      };
+      video.addEventListener('ended', onEnded);
+      video.addEventListener('error', onFailed);
+      video.muted = true;
+      video.loop = false;
+      video.currentTime = 0;
+      video.playbackRate = PLAYBACK_RATE;
+      pending = video.requestVideoFrameCallback(onFrame);
+      video.play().catch(error => { finish(); reject(error); });
+    }),
+    close() { pose.close(); hands.close(); },
+  };
+}
