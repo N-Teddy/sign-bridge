@@ -167,3 +167,14 @@ test('clear empties the player and the caption', async () => {
 
 test('every string exists in both languages', () =>
   expect(Object.keys(STRINGS.fr).sort()).toEqual(Object.keys(STRINGS.en).sort()));
+
+test('the microphone stops when the camera takes its turn', () => {
+  ctl.stopMic();
+  expect(view?.listening ?? false).toBe(false);
+  ctl.toggleMic();
+  speech.onInterim!('hel');
+  ctl.stopMic();
+  expect(speech.active).toBe(false);
+  expect(view.listening).toBe(false);
+  expect(view.heard).toBe('');
+});

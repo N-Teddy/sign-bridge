@@ -22,6 +22,8 @@ const PLAYBACK_RATE = 0.25;
 export interface Tracker {
   /** With `middle`, only the middle square of a wide video is looked at, so the hands are larger and found more often. */
   track(video: HTMLVideoElement, onProgress?: (fraction: number) => void, middle?: boolean): Promise<Frame[]>;
+  /** Reads the picture a camera shows right now, which takes about a tenth of a second. Null when nobody is in it. */
+  look(camera: HTMLVideoElement): Frame | null;
   close(): void;
 }
 
@@ -46,6 +48,13 @@ export async function createTracker(): Promise<Tracker> {
   });
   // MediaPipe needs timestamps that only ever increase, across every video this tracker sees.
   let clockBase = 0;
+  const detect = (image: HTMLVideoElement | HTMLCanvasElement, t: number): Frame | null => {
+    const p = pose.detectForVideo(image, clockBase + t);
+    const h = hands.detectForVideo(image, clockBase + t);
+    return buildFrame(t, p.worldLandmarks[0], p.landmarks[0],
+      h.worldLandmarks.map((world, i) => ({ world, image: h.landmarks[i] })));
+  };
+  const started = performance.now();
 
   return {
     track: (video, onProgress, middle) => new Promise((resolve, reject) => {
@@ -72,11 +81,7 @@ export async function createTracker(): Promise<Tracker> {
         try {
           if (t > latest) {
             latest = t;
-            const image = picture();
-            const p = pose.detectForVideo(image, clockBase + t);
-            const h = hands.detectForVideo(image, clockBase + t);
-            const frame = buildFrame(t, p.worldLandmarks[0], p.landmarks[0],
-              h.worldLandmarks.map((world, i) => ({ world, image: h.landmarks[i] })));
+            const frame = detect(picture(), t);
             if (frame) frames.push(frame);
             if (Number.isFinite(video.duration)) onProgress?.(Math.min(1, mediaTime / video.duration));
           }
@@ -97,6 +102,7 @@ export async function createTracker(): Promise<Tracker> {
       pending = video.requestVideoFrameCallback(onFrame);
       play();
     }),
+    look: camera => detect(camera, performance.now() - started),
     close() { pose.close(); hands.close(); },
   };
 }

@@ -12,6 +12,17 @@
       canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
       #loading { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; }
       .ready #loading { display: none; }
+      .modes { display: flex; }
+      .modes button { flex: 1; border: 0; border-radius: 0; border-bottom: 4px solid transparent; }
+      .modes [aria-pressed='true'] { border-bottom-color: #0f5c63; font-weight: 700; }
+      [data-mode='sign'] .speak-only, body:not([data-mode='sign']) .sign-only { display: none; }
+      /* Like a mirror, which is how people expect to see themselves. */
+      #camera { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transform: scaleX(-1); display: none; background: #12262b; }
+      [data-mode='sign'] #camera { display: block; }
+      #seen { min-height: 1.3em; max-height: 4em; overflow-y: auto; margin: 0; font-size: 24px; line-height: 1.3; }
+      #choices { min-height: 46px; margin: 4px 0; display: flex; gap: 8px; align-items: center; }
+      #camera-status { min-height: 2.8em; margin: 2px 0; }
+      #camera-status.bad { color: #a4161a; font-weight: 600; }
       .words { padding: 10px 16px 0; }
       #heard { min-height: 1.4em; color: #56686d; }
       #caption { min-height: 2.6em; max-height: 5.2em; overflow-y: auto; margin: 0; font-size: 24px; line-height: 1.3; }
@@ -23,8 +34,8 @@
       input { flex: 1; min-width: 0; font: inherit; padding: 11px 12px; border: 1px solid #6d8387; border-radius: 8px; }
       button { font: inherit; min-height: 46px; padding: 8px 14px; border: 1px solid #0f5c63; border-radius: 8px; background: #fff; color: #0f5c63; cursor: pointer; }
       button:disabled, body:not(.ready) button { opacity: 0.5; pointer-events: none; }
-      #mic { flex: 1; background: #0f5c63; color: #fff; font-weight: 600; }
-      #mic.on { background: #a4161a; border-color: #a4161a; }
+      .main { flex: 1; background: #0f5c63; color: #fff; font-weight: 600; }
+      .main.on { background: #a4161a; border-color: #a4161a; }
       .langs { display: flex; }
       .langs button { border-radius: 8px 0 0 8px; }
       .langs button + button { border-radius: 0 8px 8px 0; border-left: 0; }
@@ -36,28 +47,48 @@
     </style>
   </head>
   <body>
+    <div class="modes">
+      <button id="mode-speak" type="button" aria-pressed="true" data-text="mode-speak">Speak</button>
+      <button id="mode-sign" type="button" aria-pressed="false" data-text="mode-sign">Sign</button>
+    </div>
     <div class="stage">
+      <video id="camera" muted playsinline></video>
       <canvas id="stage"></canvas>
       <div id="loading" role="status">Loading… / Chargement…</div>
     </div>
-    <div class="words">
+    <div class="words sign-only">
+      <p id="seen" aria-live="polite"></p>
+      <p id="choices"></p>
+      <p id="camera-status" role="status"></p>
+    </div>
+    <div class="controls sign-only">
+      <button id="camera-button" type="button" class="main">Start camera</button>
+      <button id="letters" type="button">Spell letters</button>
+    </div>
+    <div class="controls sign-only">
+      <button id="say" type="button" data-text="say-it">Say it aloud</button>
+      <button id="undo" type="button" data-text="undo">Undo</button>
+      <button id="clear-seen" type="button" data-text="clear">Clear</button>
+    </div>
+    <div class="words speak-only">
       <div id="heard" aria-live="polite"></div>
       <p id="caption"></p>
       <p id="status" role="alert"></p>
     </div>
-    <form id="form" onsubmit="return false">
+    <form id="form" class="speak-only" onsubmit="return false">
       <input id="text" type="text" autocomplete="off" />
       <button data-text="sign-it">Sign it</button>
     </form>
     <div class="controls">
-      <button id="mic" type="button">Start listening</button>
+      <button id="mic" type="button" class="speak-only main">Start listening</button>
       <div class="langs">
         <button id="en" type="button" aria-label="English" aria-pressed="true">EN</button>
         <button id="fr" type="button" aria-label="Français" aria-pressed="false">FR</button>
       </div>
-      <button id="clear" type="button" data-text="clear">Clear</button>
+      <button id="clear" type="button" class="speak-only" data-text="clear">Clear</button>
     </div>
-    <small data-text="privacy"></small>
+    <small class="speak-only" data-text="privacy"></small>
+    <small class="sign-only" data-text="camera-privacy"></small>
     <small><span data-text="notice"></span> <a href="/credits.html" data-text="sources"></a></small>
     <script type="module">
       import { mountSpeak } from '/src/pages/speak.ts';

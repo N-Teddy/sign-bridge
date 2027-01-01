@@ -7,6 +7,7 @@ import { loadLibrary, type SignLibrary } from '../signs/library';
 import { ClipPlayer } from '../signs/player';
 import { sentencesToSigns } from '../signs/face';
 import type { Lang } from '../signs/text-to-signs';
+import { mountWatch } from './watch-screen';
 import { createSpeechSource, type SpeechError, type SpeechSource } from '../speech/recogniser';
 
 export type StatusKey = SpeechError;
@@ -34,6 +35,24 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     network: 'Listening needs an internet connection. Type your words instead.',
     other: 'Listening stopped. Try again.',
     privacy: 'Your speech is sent to Google to be turned into text.',
+    'mode-speak': 'Speak',
+    'mode-sign': 'Sign',
+    'camera-on': 'Start camera',
+    'camera-off': 'Stop camera',
+    letters: 'Spell letters',
+    words: 'Sign words',
+    undo: 'Undo',
+    'say-it': 'Say it aloud',
+    'or-maybe': 'Or was it:',
+    'camera-wait': 'Getting ready. The first time takes about half a minute.',
+    'camera-ready': 'Show your head, arms and hips. Put your hands down after each sign.',
+    'camera-letters': 'Hold each letter still for a moment.',
+    'camera-seeing': 'Watching…',
+    'camera-nobody': 'Nobody is in the picture.',
+    'camera-unsure': 'I did not recognise that sign. Try again.',
+    'camera-blocked': 'The camera is blocked or missing. Allow it in the browser settings.',
+    'camera-failed': 'The camera tracking did not load. Reload the page and try again.',
+    'camera-privacy': 'The camera picture stays on this device.',
     notice: 'Demo. A computer traced the signs from videos of signers, and no deaf person has checked the result. This does not replace an interpreter.',
     sources: 'Where the signs come from',
   },
@@ -48,6 +67,24 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     network: "L'écoute a besoin d'une connexion internet. Écrivez vos mots.",
     other: "L'écoute s'est arrêtée. Réessayez.",
     privacy: 'Votre voix est envoyée à Google pour être transformée en texte.',
+    'mode-speak': 'Parler',
+    'mode-sign': 'Signer',
+    'camera-on': 'Démarrer la caméra',
+    'camera-off': 'Arrêter la caméra',
+    letters: 'Épeler des lettres',
+    words: 'Signer des mots',
+    undo: 'Annuler',
+    'say-it': 'Dire à voix haute',
+    'or-maybe': 'Ou bien :',
+    'camera-wait': 'Préparation. La première fois prend environ une demi-minute.',
+    'camera-ready': 'Montrez la tête, les bras et les hanches. Baissez les mains après chaque signe.',
+    'camera-letters': 'Tenez chaque lettre immobile un instant.',
+    'camera-seeing': 'Je regarde…',
+    'camera-nobody': "Il n'y a personne dans l'image.",
+    'camera-unsure': "Je n'ai pas reconnu ce signe. Réessayez.",
+    'camera-blocked': 'La caméra est bloquée ou absente. Autorisez-la dans les réglages du navigateur.',
+    'camera-failed': "Le suivi de la caméra ne s'est pas chargé. Rechargez la page et réessayez.",
+    'camera-privacy': "L'image de la caméra reste sur cet appareil.",
     notice: "Démo. Un ordinateur a tracé les signes à partir de vidéos, et aucune personne sourde n'a vérifié le résultat. Ceci ne remplace pas un interprète.",
     sources: "D'où viennent les signes",
   },
@@ -125,6 +162,11 @@ export function createSpeakController(
         update({ listening: speech.active });
       }
     },
+    stopMic() {
+      if (!view.listening) return;
+      speech.stop();
+      update({ listening: false, heard: '' });
+    },
     setLang(lang: Lang) {
       update({ lang });
       speech.setLang(lang);
@@ -182,10 +224,28 @@ export async function mountSpeak(): Promise<void> {
   };
 
   const controller = createSpeakController({ library, player, speech: createSpeechSource() }, render);
-  controller.setLang(navigator.language.startsWith('fr') ? 'fr' : 'en');
+  const watch = mountWatch(library, () => lang);
+  let lang: Lang = navigator.language.startsWith('fr') ? 'fr' : 'en';
+  const setLang = (next: Lang) => {
+    lang = next;
+    controller.setLang(next);
+    watch.setLang(next);
+  };
+  setLang(lang);
+  // One direction at a time: the phone never listens, draws and watches all at once.
+  const setMode = (mode: 'speak' | 'sign') => {
+    document.body.dataset.mode = mode;
+    for (const m of ['speak', 'sign'] as const) el(`mode-${m}`).setAttribute('aria-pressed', String(m === mode));
+    if (mode === 'sign') controller.stopMic();
+    else watch.stop();
+    stage.setRunning(mode === 'speak');
+  };
+  el('mode-speak').onclick = () => setMode('speak');
+  el('mode-sign').onclick = () => setMode('sign');
+  setMode('speak');
   mic.onclick = () => controller.toggleMic();
-  el('en').onclick = () => controller.setLang('en');
-  el('fr').onclick = () => controller.setLang('fr');
+  el('en').onclick = () => setLang('en');
+  el('fr').onclick = () => setLang('fr');
   el('clear').onclick = () => controller.clear();
   el<HTMLFormElement>('form').onsubmit = event => {
     event.preventDefault();
