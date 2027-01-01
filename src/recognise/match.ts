@@ -1,4 +1,4 @@
-import { mirrorFrames } from '../clip/span';
+import { mirrorFrames, raisedPart } from '../clip/span';
 import { POSE, type Frame, type Vec3 } from '../clip/types';
 
 /** One moment of one hand: where it is, measured in shoulder widths from the chest, and its shape in hand sizes. */
@@ -10,6 +10,8 @@ export interface Template { id: string; sign: PreparedSign }
 export interface Match { id: string; distance: number }
 
 const MOMENTS = 14;
+/** How far up a hand must be to be signing, between its lowest and highest place in the sign. */
+const RAISED_SHARE = 0.6;
 /** How far apart in time two moments may be matched, in moments. */
 const TIME_SLACK = 4;
 /** Depth is the least certain direction of the tracking. */
@@ -41,7 +43,7 @@ export function prepareSign(frames: Frame[]): PreparedSign | null {
   const count = (side: 'right' | 'left') => frames.filter(f => f[side]).length;
   // Mostly the left hand alone: a left-handed signer. The examples are all right-handed.
   const own = count('left') > count('right') * 3 ? mirrorFrames(frames) : frames;
-  const seen = own.filter(f => f.right || f.left);
+  const seen = raisedPart(own, RAISED_SHARE).filter(f => f.right || f.left);
   if (seen.length < 2) return null;
   const [start, end] = [seen[0].t, seen[seen.length - 1].t];
   const moments = Array.from({ length: MOMENTS }, (_, i): Moment => {

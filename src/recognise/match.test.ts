@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resampleFrames } from '../clip/process';
 import { mirrorFrames } from '../clip/span';
-import type { Clip, Frame, Vec3 } from '../clip/types';
+import { POSE, type Clip, type Frame, type Vec3 } from '../clip/types';
 import { mkFrame } from '../test-helpers';
 import { prepareSign, rankSigns, type Template } from './match';
 
@@ -23,6 +23,23 @@ function someoneElse(f: Frame[]): Frame[] {
 
 test('every sign is closest to itself when somebody else makes it', () =>
   expect(WORDS.map(w => best(someoneElse(frames(w))))).toEqual(WORDS));
+
+/** Somebody close to the camera: the hand hangs low but stays in the picture before and after the sign. */
+function handStaysInView(f: Frame[]): Frame[] {
+  const open = frames('PLEASE')[0];
+  const rest = (t: number, like: Frame): Frame => ({
+    t, left: null, right: open.right,
+    pose: like.pose.map((p, i) => (i === POSE.R_WRIST ? [-0.15, 0.08, 0.2] as Vec3 : p)),
+  });
+  const [first, last] = [f[0], f[f.length - 1]];
+  const pause = Array.from({ length: 10 }, (_, i) => i * 100);
+  return [
+    ...pause.map(t => rest(t, first)), ...f.map(x => ({ ...x, t: x.t + 1000 })), ...pause.map(t => rest(last.t + 1100 + t, last)),
+  ];
+}
+
+test('a resting hand in the picture is not part of the sign', () =>
+  expect(WORDS.map(w => best(handStaysInView(frames(w))))).toEqual(WORDS));
 
 test('a left-handed signer is understood', () => expect(best(mirrorFrames(frames('DEAF')))).toBe('DEAF'));
 

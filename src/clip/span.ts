@@ -65,3 +65,30 @@ export function mirrorFrames(frames: Frame[]): Frame[] {
     right: f.left && f.left.map(flip),
   }));
 }
+
+/** A pause shorter than this does not end a sign. */
+const DIP_MS = 250;
+
+/**
+ * The longest part in which a hand is well raised. Somebody close to the camera
+ * keeps a resting hand in the picture, and that is not part of the sign.
+ * `share` is how far up between the lowest and the highest place a hand must be.
+ */
+export function raisedPart(frames: Frame[], share: number): Frame[] {
+  const tops = frames.map(f => Math.max(f.left ? height(f, 'left') : -Infinity, f.right ? height(f, 'right') : -Infinity));
+  const seen = tops.filter(Number.isFinite);
+  const lowest = Math.min(...seen);
+  const needed = lowest + (Math.max(...seen) - lowest) * share;
+  let longest: Frame[] = [];
+  let part: Frame[] = [];
+  const keep = () => { if (part.length > longest.length) longest = part; };
+  frames.forEach((f, i) => {
+    if (tops[i] >= needed) part.push(f);
+    else if (part.length && f.t - part[part.length - 1].t > DIP_MS) {
+      keep();
+      part = [];
+    }
+  });
+  keep();
+  return longest;
+}
