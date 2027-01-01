@@ -36,3 +36,11 @@ test('the saved credits page names every traced clip', () => {
     if (source.kind !== 'own-recording') expect(html).toContain(`>${id}</a>`);
   }
 });
+
+test('the people whose signing the camera compares with are credited', () => {
+  for (const html of [creditsHtml([]), readFileSync('public/credits.html', 'utf8')]) {
+    expect(html).toContain('PopSign ASL v1.0');
+    expect(html).toContain('https://creativecommons.org/licenses/by/4.0/');
+    expect(html).toContain('https://signdata.cc.gatech.edu');
+  }
+});

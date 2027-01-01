@@ -12,6 +12,7 @@
     "fetch-models": "node scripts/fetch-models.mjs",
     "missing-signs": "node scripts/missing-signs.ts",
     "credits": "node scripts/credits.ts",
+    "learn-signs": "node scripts/learn-signs.ts",
     "build-signs": "node scripts/build-signs.ts",
     "build-sign-index": "node scripts/build-sign-index.mjs"
   },

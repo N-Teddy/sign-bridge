@@ -13,6 +13,13 @@ const LICENCES: Record<string, string> = {
   'CC BY 4.0': 'https://creativecommons.org/licenses/by/4.0/',
 };
 
+/** public/recognise/people.json is made from these videos by scripts/learn-signs.ts. */
+const CAMERA_EXAMPLES = `<h2>PopSign ASL v1.0</h2>
+<p>To recognise signs, the camera compares them with the clips above and with the signing of volunteers in this dataset. A computer traced their hands; only those numbers, not the videos, are part of this app.</p>
+<p>Pour reconnaître les signes, la caméra les compare aussi à ceux des volontaires de ces vidéos.</p>
+<p>Starner, T., et al. (2023). <i>PopSign ASL v1.0: An Isolated American Sign Language Dataset Collected via Smartphones</i>. Georgia Institute of Technology. <a href="https://signdata.cc.gatech.edu">https://signdata.cc.gatech.edu</a></p>
+<p>Licence: <a href="${LICENCES['CC BY 4.0']}">CC BY 4.0</a>.</p>`;
+
 const escape = (s: string) =>
   s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -43,6 +50,7 @@ a { color: #0f5c63; }
 <p>A computer traced the movement of the signers in the videos below, cut it to the sign and moved it onto the avatar. Some clips were mirrored. The videos themselves are not part of this app. The makers of the videos have not checked or approved the result, and mistakes in it are ours.</p>
 <p>Un ordinateur a suivi le mouvement des personnes qui signent dans les vidéos ci-dessous, puis l'a appliqué à l'avatar. Les auteurs des vidéos n'ont ni vérifié ni approuvé le résultat.</p>
 ${sections.join('\n')}
+${CAMERA_EXAMPLES}
 </html>
 `;
 }

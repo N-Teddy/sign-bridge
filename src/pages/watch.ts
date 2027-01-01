@@ -25,8 +25,12 @@ export const SIGN_WORDS: Record<Lang, Record<string, string>> = {
   },
 };
 
-/** A sign further than this from every known one is not written down. Set from the accuracy check. */
-export const UNSURE_DISTANCE = 1.6;
+/**
+ * A sign further than this from every known one is not written down. It only stops
+ * clear nonsense: "pnpm learn-signs <folder> --practice" shows that an unknown sign
+ * is often as near to a known one as a real one is, hence the choices below.
+ */
+export const UNSURE_DISTANCE = 0.8;
 const CHOICES = 2;
 
 export interface WatchView {
