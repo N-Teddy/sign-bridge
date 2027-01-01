@@ -26,6 +26,8 @@ const TIME_SLACK = 4;
 const MISSING_HAND = 1;
 /** A sign is as near as its nearest examples are on average: one odd example must not decide. */
 const NEAREST = 2;
+/** With many examples a sign has many chances to be near. This makes up for it where there is only one. */
+const ONLY_EXAMPLE = 0.95;
 /** How far the links between numbers are weakened, because they are learned from few people. */
 const SHRINK = 0.1;
 /** Keeps a number that hardly varies between people from outweighing all others. */
@@ -159,7 +161,8 @@ export function createMatcher(templates: Template[], scale: Scale): (sign: Prepa
     for (const t of known) distances.set(t.id, [...(distances.get(t.id) ?? []), signDistance(scaled, t.sign)]);
     return [...distances].map(([id, all]) => {
       const nearest = all.sort((a, b) => a - b).slice(0, NEAREST);
-      return { id, distance: nearest.reduce((a, b) => a + b, 0) / nearest.length };
+      const mean = nearest.reduce((a, b) => a + b, 0) / nearest.length;
+      return { id, distance: all.length === 1 ? mean * ONLY_EXAMPLE : mean };
     }).sort((a, b) => a.distance - b.distance);
   };
 }

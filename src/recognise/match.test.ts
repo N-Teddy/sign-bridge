@@ -90,6 +90,16 @@ test('it learns from people which differences matter', () => {
   expect(matcher(held(0.15, 0.42))[0].id).toBe('BENT');
 });
 
+test('a sign with one example is not beaten by one that merely has more examples', () => {
+  const scale = learnScale(anybody);
+  // Both are equally far from what was signed, but MANY had three chances.
+  const matcher = createMatcher([
+    { id: 'MANY', sign: held(0.3, 0) }, { id: 'MANY', sign: held(0.3, 0) }, { id: 'MANY', sign: held(0.3, 0) },
+    { id: 'ONE', sign: held(0.3, 0) },
+  ], scale);
+  expect(matcher(held(0.35, 0.1))[0].id).toBe('ONE');
+});
+
 test('a sign survives being saved and read back', () => {
   const sign = prepareSign(frames('HELP'))!;
   const back = unpackSign(JSON.parse(JSON.stringify(packSign(sign))));
