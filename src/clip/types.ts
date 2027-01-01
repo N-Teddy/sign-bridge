@@ -17,7 +17,8 @@ export interface Frame {
 }
 
 export interface ClipSource {
-  kind: 'own-recording' | 'dataset';
+  /** 'built' signs are put together from rules; the handshape comes from the dataset video they name. */
+  kind: 'own-recording' | 'dataset' | 'built';
   signer: string;
   /** Our own record of the signer's consent. Datasets have their own, which we do not hold. */
   consent: boolean;
@@ -66,7 +67,7 @@ export function validateClip(value: unknown): Clip {
   });
   const s = c.source;
   check(typeof s === 'object' && s !== null, 'source is missing');
-  check(s.kind === 'own-recording' || s.kind === 'dataset', 'source.kind is unknown');
+  check(['own-recording', 'dataset', 'built'].includes(s.kind), 'source.kind is unknown');
   check(typeof s.signer === 'string' && s.signer.trim() !== '', 'source.signer is missing');
   if (s.kind === 'own-recording') check(s.consent === true, 'the signer\'s consent is not recorded');
   else {

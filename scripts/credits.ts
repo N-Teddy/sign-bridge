@@ -17,7 +17,7 @@ const escape = (s: string) =>
   s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 export function creditsHtml(clips: Clip[]): string {
-  const traced = clips.filter(c => c.source.kind === 'dataset');
+  const traced = clips.filter(c => c.source.kind !== 'own-recording');
   const sections = [...new Set(traced.map(c => c.source.dataset!))].map(name => {
     const mine = traced.filter(c => c.source.dataset === name);
     const licence = mine[0].source.licence!;
@@ -26,7 +26,7 @@ export function creditsHtml(clips: Clip[]): string {
 <p>${CITATIONS[name] ?? ''}</p>
 <p>Licence: ${licenceName}. Our traced clips are shared under the same licence.</p>
 <ul>
-${mine.map(c => `<li><a href="${escape(c.source.link!)}">${escape(c.id)}</a></li>`).join('\n')}
+${mine.map(c => `<li><a href="${escape(c.source.link!)}">${escape(c.id)}</a>${c.source.kind === 'built' ? ' (built by us from rules; only the handshape comes from this video)' : ''}</li>`).join('\n')}
 </ul>`;
   });
   return `<!doctype html>
@@ -51,5 +51,5 @@ if (process.argv[1]?.endsWith('credits.ts')) {
   const dir = 'public/signs';
   const clips = listClips(dir).map(id => JSON.parse(readFileSync(path.join(dir, `${id}.json`), 'utf8')) as Clip);
   writeFileSync('public/credits.html', creditsHtml(clips));
-  console.log(`Credits written for ${clips.filter(c => c.source.kind === 'dataset').length} signs`);
+  console.log(`Credits written for ${clips.filter(c => c.source.kind !== 'own-recording').length} signs`);
 }

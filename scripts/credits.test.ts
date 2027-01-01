@@ -18,6 +18,11 @@ test('every sign links to the video it was traced from, with the licence', () =>
   expect(html).toContain('doi.org/10.6084/m9.figshare.9741788');
 });
 
+test('a sign built from rules is listed as such', () => {
+  const clip = dataset('NIGHT', 'https://a.org/3');
+  expect(creditsHtml([{ ...clip, source: { ...clip.source, kind: 'built' } }])).toContain('NIGHT</a> (built by us');
+});
+
 test('our own recordings are not listed', () =>
   expect(creditsHtml([mkClip([mkFrame(0, 0), mkFrame(33, 1)], 'MINE')])).not.toContain('MINE'));
 
@@ -28,6 +33,6 @@ test('the saved credits page names every traced clip', () => {
   const html = readFileSync('public/credits.html', 'utf8');
   for (const id of listClips('public/signs')) {
     const { source } = JSON.parse(readFileSync(path.join('public/signs', `${id}.json`), 'utf8')) as Clip;
-    if (source.kind === 'dataset') expect(html).toContain(`>${id}</a>`);
+    if (source.kind !== 'own-recording') expect(html).toContain(`>${id}</a>`);
   }
 });

@@ -52,7 +52,7 @@ const along = (start: Vector3, from: Vector3, to: Vector3, length: number) => {
 };
 
 /** Where the elbow goes when the hand has to be at `wrist`, bending toward `hint`. */
-function bendElbow(shoulder: Vector3, wrist: Vector3, hint: Vector3, upper: number, lower: number) {
+export function bendElbow(shoulder: Vector3, wrist: Vector3, hint: Vector3, upper: number, lower: number) {
   const reach = wrist.clone().sub(shoulder);
   const d = Math.min(upper + lower - 1e-4, Math.max(Math.abs(upper - lower) + 1e-4, reach.length()));
   if (reach.length() < 1e-6) reach.set(0, -1, 0);
